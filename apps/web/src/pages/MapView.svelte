@@ -2,60 +2,148 @@
   import L from 'leaflet';
   import 'leaflet/dist/leaflet.css';
   import { onMount } from 'svelte';
+  import Badge from '../components/Badge.svelte';
   import type { State } from '../lib/api';
-  import { meters, severity, stateColor, stateLabel } from '../lib/format';
-  import { app } from '../lib/store.svelte';
+  import { arrow, group, groupLabel, meters, moment, severity, stateLabel, stateLine, trend, type Group } from '../lib/format';
+  import { heading } from '../lib/focus';
+  import { stationHref } from '../lib/links';
+  import { labelled } from '../lib/map';
+  import { app, refresh } from '../lib/store.svelte';
 
   // The base map is always light, so markers use fixed colours.
-  const marker: Record<State, string> = {
-    evacuation: '#c42525', alert: '#a85705', normal: '#077a82', low: '#7a5c1e', unrated: '#4c6175', outdated: '#8b9ba1',
+  const colors: Record<State, string> = {
+    evacuation: '#b81f1f', alert: '#9a4f04', normal: '#066d74', low: '#725618', unrated: '#4c6175', outdated: '#596a70',
   };
+  const groups = Object.keys(groupLabel) as Group[];
+  // From this zoom on every station shows its height.
+  const detailZoom = 11;
+
   let element: HTMLDivElement;
-  let layer = $state<L.LayerGroup | null>(null);
+  let map = $state<L.Map | null>(null);
+  let layer: L.LayerGroup;
+  let zoom = $state(6);
+  let hidden = $state<Group[]>([]);
+  let selectedId = $state<string | null>(null);
+
+  const stations = $derived((app.overview?.stations ?? []).filter((s) => !hidden.includes(group(s.state))));
+  const selected = $derived(app.overview?.stations.find((s) => s.stationId === selectedId));
 
   onMount(() => {
-    const map = L.map(element).setView([-30.5, -58.8], 6);
+    const view = L.map(element, { zoomSnap: 0.5 }).setView([-30.5, -58.8], 6);
     L.tileLayer('https://wms.ign.gob.ar/geoserver/gwc/service/tms/1.0.0/capabaseargenmap@EPSG%3A3857@png/{z}/{x}/{-y}.png', {
       attribution: '© Instituto Geográfico Nacional · Argenmap',
       maxZoom: 16,
-    }).addTo(map);
-    layer = L.layerGroup().addTo(map);
-    return () => map.remove();
+    }).addTo(view);
+    layer = L.layerGroup().addTo(view);
+    view.on('zoomend', () => (zoom = view.getZoom()));
+    view.on('click', () => (selectedId = null));
+    map = view;
+    return () => view.remove();
+  });
+
+  // Leaflet markers are focusable but only a popup reacts to Enter, so it is wired here.
+  function activate(marker: L.Marker, action: () => void) {
+    marker.on('click', action).on('keypress', (event) => {
+      if ((event as L.LeafletKeyboardEvent).originalEvent.key === 'Enter') action();
+    });
+    return marker;
+  }
+
+  function icon(className: string, color: string, text: string, size: [number, number]) {
+    const pin = document.createElement('span');
+    pin.className = className;
+    pin.style.setProperty('--pin', color);
+    pin.textContent = text;
+    return L.divIcon({ html: pin, className: 'pin-box', iconSize: size });
+  }
+
+  // Frame every station once, when the first data arrives.
+  let framed = false;
+  $effect(() => {
+    const all = app.overview?.stations;
+    if (!map || framed || !all?.length) return;
+    framed = true;
+    map.fitBounds(L.latLngBounds(all.map((s) => [s.latitude, s.longitude])), { padding: [24, 24] });
   });
 
   $effect(() => {
-    if (!layer) return;
+    if (!map) return;
+    const view = map;
     layer.clearLayers();
-    // Critical stations are drawn last so they stay on top.
-    const sorted = [...(app.overview?.stations ?? [])].sort((a, b) => severity.indexOf(b.state) - severity.indexOf(a.state));
-    for (const station of sorted) {
-      const popup = document.createElement('div');
-      const title = document.createElement('a');
-      title.href = `#/estacion/${station.stationId}`;
-      title.textContent = station.name;
-      title.style.fontWeight = '700';
-      popup.append(title, document.createElement('br'), `${station.river} · ${meters(station.value)}`, document.createElement('br'), stateLabel[station.state].text);
-      L.circleMarker([station.latitude, station.longitude], {
-        radius: 8, color: '#fff', weight: 2, fillColor: marker[station.state], fillOpacity: 1,
-      }).bindPopup(popup).addTo(layer);
+    // The most critical come first, so they get the labels and are drawn on top.
+    const sorted = [...stations].sort((a, b) => severity.indexOf(a.state) - severity.indexOf(b.state));
+    const room = labelled(sorted.map((station) => view.project([station.latitude, station.longitude], zoom)));
+    for (const [i, station] of sorted.entries()) {
+      const label = room[i] || zoom >= detailZoom;
+      const symbol = stateLabel[station.state].icon;
+      const name = `${station.name}, río ${station.river}: ${meters(station.value)}, ${trend(station).text}, ${stateLabel[station.state].text}`;
+      const marker = L.marker([station.latitude, station.longitude], {
+        icon: label
+          ? icon('map-pin', colors[station.state], `${symbol} ${meters(station.value)} ${arrow[trend(station).direction]}`, [96, 44])
+          : icon('map-dot', colors[station.state], symbol, [28, 28]),
+        title: name,
+        zIndexOffset: (sorted.length - i) * 1000,
+      });
+      activate(marker, () => (selectedId = station.stationId)).addTo(layer);
     }
   });
+
+  const toggle = (wanted: Group) =>
+    (hidden = hidden.includes(wanted) ? hidden.filter((g) => g !== wanted) : [...hidden, wanted]);
 </script>
 
 <div class="stack">
-  <div>
-    <h2>Mapa de estaciones</h2>
-    <ul class="legend">
-      {#each Object.entries(stateLabel) as [state, label]}
-        <li><span style:color={stateColor[state as State]} aria-hidden="true">●</span> {label.text}</li>
-      {/each}
-    </ul>
+  <h1 {@attach heading}>Mapa de estaciones</h1>
+  <div class="filters" role="group" aria-label="Estados que se muestran">
+    {#each groups as name}
+      <button class="btn" aria-pressed={!hidden.includes(name)} onclick={() => toggle(name)}>
+        <span aria-hidden="true">{groupLabel[name].icon}</span> {groupLabel[name].text}
+      </button>
+    {/each}
   </div>
-  <div class="panel map"><div bind:this={element}></div></div>
+  {#if !app.overview}
+    <p class="panel">{app.failed ? 'Las alturas no están disponibles.' : 'Cargando alturas…'}
+      {#if app.failed}<button class="btn" onclick={refresh}>Reintentar</button>{/if}</p>
+  {/if}
+  <div class="panel map">
+    <div bind:this={element}></div>
+    {#if selected}
+      <section class="card panel" aria-label="Estación {selected.name}" tabindex="-1" {@attach (node: HTMLElement) => node.focus()}>
+        <button class="close btn" aria-label="Cerrar" onclick={() => (selectedId = null)}>✕</button>
+        <h2>{selected.name}</h2>
+        <p class="muted">Río {selected.river}</p>
+        <p><strong class="value">{meters(selected.value)}</strong> {trend(selected).text}</p>
+        <p><Badge state={selected.state} text={stateLine(selected)} /></p>
+        <p class="muted">Medido el {moment(selected.observedAt)}. {selected.source}. No es un aviso oficial.</p>
+        <a class="btn primary" href={stationHref(selected)}>Ver detalle</a>
+      </section>
+    {/if}
+  </div>
+  <details class="panel">
+    <summary><h2>Leyenda</h2></summary>
+    <ul>
+      {#each Object.entries(stateLabel) as [state, label]}
+        <li><span style:color={colors[state as State]} class="key" aria-hidden="true">{label.icon}</span> {label.text}</li>
+      {/each}
+      <li>↑ sube · ↓ baja · = estable (en 24 h)</li>
+      <li>Un punto es una estación sin lugar para la altura: tocalo o acercá el mapa.</li>
+    </ul>
+  </details>
 </div>
 
 <style>
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; list-style: none; padding: 0; margin: 8px 0 0; font-size: 0.85rem; }
-  .map { padding: 6px; }
-  .map > div { height: min(72vh, 760px); border-radius: 15px; color: #0f2f3a; isolation: isolate; }
+  h1 { font-size: 1.4rem; }
+  .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
+  .filters button { flex-direction: column; gap: 0; padding: 4px 2px; border-radius: 14px; font-size: 0.875rem; line-height: 1.2; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .key { display: inline-block; width: 1.2em; }
+  .map { position: relative; padding: 6px; }
+  .map > div { height: max(360px, calc(100dvh - 215px - var(--navbar))); border-radius: 15px; color: #0f2f3a; isolation: isolate; }
+  .card { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 440px; margin-inline: auto; display: grid; gap: 4px; z-index: 1; }
+  .close { position: absolute; top: 8px; right: 8px; padding: 0; width: 44px; }
+  .card h2 { padding-right: 48px; }
+  .value { font-size: 1.8rem; margin-right: 8px; }
+  :global(.pin-box) { background: none; border: 0; display: grid; place-items: center; }
+  :global(.map-pin) { background: var(--pin); color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 3px 8px; font: 700 0.875rem/1.3 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+  :global(.map-dot) { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pin); color: #fff; border: 2px solid #fff; font: 700 0.625rem/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 </style>

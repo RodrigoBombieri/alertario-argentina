@@ -1,35 +1,31 @@
 <script lang="ts">
   import type { Station } from '../lib/api';
-  import { distance, meters, speed } from '../lib/format';
-  import Badge from './Badge.svelte';
-  import Sparkline from './Sparkline.svelte';
+  import { meters, moment, stateColor, stateLabel, stateLine, trend } from '../lib/format';
+  import { stationHref } from '../lib/links';
 
   let { station }: { station: Station } = $props();
-  const left = $derived(distance(station));
 </script>
 
-<a href="#/estacion/{station.stationId}">
+<a href={stationHref(station)}>
   <span class="who">
     <strong>{station.name}</strong>
-    <span class="muted">{station.river} · {station.province}</span>
-    <span class="state"><Badge state={station.state} />{#if left}<span class="muted">{left}</span>{/if}</span>
+    <span class="muted">{station.river} · {moment(station.observedAt)}</span>
   </span>
-  <span class="spark"><Sparkline values={station.trend} /></span>
   <span class="level">
     <strong>{meters(station.value)}</strong>
-    <span class="muted">{speed(station.rate)}</span>
+    <span class="muted">{trend(station).text}</span>
+  </span>
+  <span class="state" style:color={stateColor[station.state]}>
+    <span aria-hidden="true">{stateLabel[station.state].icon}</span> {stateLine(station)}
   </span>
 </a>
 
 <style>
-  a { display: grid; grid-template-columns: minmax(0, 1fr) 96px 112px; gap: 14px; align-items: center; padding: 12px 8px; border-radius: 12px; }
+  a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: start; padding: 12px 6px; border-radius: 12px; }
   a:hover { background: var(--bg); }
-  .who, .level { display: grid; justify-items: start; gap: 2px; }
-  .state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .level { justify-items: end; text-align: right; }
-  .level strong { font-size: 1.15rem; }
-  @media (max-width: 560px) {
-    a { grid-template-columns: minmax(0, 1fr) auto; }
-    .spark { display: none; }
-  }
+  .who, .level { display: grid; min-width: 0; }
+  .who strong { overflow-wrap: anywhere; }
+  .level { justify-items: end; text-align: right; max-width: 12rem; }
+  .level strong { font-size: 1.35rem; line-height: 1.2; }
+  .state { grid-column: 1 / -1; font-size: 0.875rem; font-weight: 700; }
 </style>

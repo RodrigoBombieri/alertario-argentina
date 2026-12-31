@@ -1,0 +1,27 @@
+# Web and API in one container, for Vercel (or any container host).
+FROM node:22-slim AS web
+WORKDIR /web
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci
+COPY apps/web/ ./
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
+WORKDIR /src
+COPY backend/ backend/
+RUN dotnet restore backend/src/AlertaRio.Api/AlertaRio.Api.csproj --locked-mode
+RUN dotnet publish backend/src/AlertaRio.Api/AlertaRio.Api.csproj \
+    --configuration Release --no-restore --output /out /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=api /out/ ./
+COPY --from=web /web/dist/ ./wwwroot/
+USER app
+# The host may set PORT; 80 is what Vercel uses when nothing is configured.
+ENV PORT=80 \
+    DOTNET_EnableDiagnostics=0 \
+    LiveData__Enabled=true \
+    Web__Root=/app/wwwroot \
+    Web__BaseUrl=https://alertario.com.ar
+ENTRYPOINT ["dotnet", "AlertaRio.Api.dll"]

@@ -24,6 +24,7 @@ Desde `apps/web`:
 ```powershell
 npm ci
 npm run check
+npm test
 npm run build
 ```
 
@@ -35,5 +36,8 @@ Las migraciones desde cero y smokes están en el [workflow backend](.github/work
 - Calidad, frescura y umbrales independientes; una estación sin umbrales no se muestra como normal.
 - La caída de una fuente adicional no oculta a las demás.
 - Estados legibles sin depender del color, en claro y oscuro.
+- «Estable» solo con menos de 3 cm de cambio en 24 h.
+- Una copia de más de 3 horas se anuncia; una lectura de más de 36 horas es «sin datos recientes».
+- Si falla el ranking o la búsqueda de localidades, las alturas se ven igual.
 
 La publicación agrega pruebas con lectores de pantalla y en navegadores de teléfono.

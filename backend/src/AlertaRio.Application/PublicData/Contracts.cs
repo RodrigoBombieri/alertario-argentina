@@ -38,7 +38,8 @@ public sealed record SeriesHistoryPageDto(
 
 public sealed record RiseRankingItemDto(
     string StationId, string StationName, string RiverName, decimal Rise, string Unit,
-    decimal FromValue, DateTimeOffset FromAt, decimal ToValue, DateTimeOffset ToAt);
+    decimal FromValue, DateTimeOffset FromAt, decimal ToValue, DateTimeOffset ToAt,
+    decimal PeakValue, DateTimeOffset PeakAt);
 
 public sealed record RiseRankingDto(
     bool Synthetic, DateTimeOffset From, DateTimeOffset To,

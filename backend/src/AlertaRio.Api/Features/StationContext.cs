@@ -17,7 +17,8 @@ public static class StationContext
         LiveStation station, IReadOnlyList<RainGauge> gauges) =>
         !SouthwardRivers.Contains(station.River) ? []
             : gauges.Where(gauge => gauge.Latitude >= station.Latitude - 0.1)
-                .Select(gauge => (Gauge: gauge, Km: Distance(station, gauge)))
+                .Select(gauge => (Gauge: gauge,
+                    Km: Distance(station.Latitude, station.Longitude, gauge.Latitude, gauge.Longitude)))
                 .Where(item => item.Km <= MaxDistanceKm)
                 .OrderBy(item => item.Km)
                 .Take(6)
@@ -25,12 +26,14 @@ public static class StationContext
                     item.Gauge.LastDay, item.Gauge.LastDayAt, item.Gauge.Week))
                 .ToArray();
 
-    private static double Distance(LiveStation station, RainGauge gauge)
+    // Straight-line kilometres, close enough at these distances.
+    internal static double Distance(double fromLatitude, double fromLongitude,
+        double toLatitude, double toLongitude)
     {
         const double kmPerDegree = 111.2;
-        var north = (gauge.Latitude - station.Latitude) * kmPerDegree;
-        var east = (gauge.Longitude - station.Longitude) * kmPerDegree *
-            Math.Cos(station.Latitude * Math.PI / 180);
+        var north = (toLatitude - fromLatitude) * kmPerDegree;
+        var east = (toLongitude - fromLongitude) * kmPerDegree *
+            Math.Cos(fromLatitude * Math.PI / 180);
         return Math.Sqrt(north * north + east * east);
     }
 }

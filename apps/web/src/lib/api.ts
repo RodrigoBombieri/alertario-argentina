@@ -5,6 +5,10 @@ export interface Station {
   seriesId: string;
   name: string;
   river: string;
+  /** Stretch of the river, when the source splits it. */
+  reach: string | null;
+  /** Public address of the station. */
+  path: string;
   province: string;
   latitude: number;
   longitude: number;
@@ -40,6 +44,8 @@ export interface Rain {
 
 export interface Overview {
   fetchedAt: string;
+  /** The server could not refresh its copy for more than three hours. */
+  stale: boolean;
   stations: Station[];
 }
 
@@ -50,6 +56,9 @@ export interface Rise {
   rise: number;
   fromValue: number;
   toValue: number;
+  /** Highest daily level of the week, and when it happened. */
+  peakValue: number;
+  peakAt: string;
 }
 
 export interface Ranking {
@@ -69,25 +78,42 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export interface Place {
+  name: string;
+  province: string;
+  nearest: { stationId: string; path: string; name: string; river: string; distanceKm: number }[];
+}
+
+export const getPlaces = (query: string) =>
+  get<{ attribution: string; places: Place[] }>(`/v1/places?${new URLSearchParams({ query })}`);
 export const getOverview = () => get<Overview>('/v1/overview');
 export const getRecords = (id: string) => get<Records>(`/v1/stations/${encodeURIComponent(id)}/records`);
 export const getRain = (id: string) => get<Rain[]>(`/v1/stations/${encodeURIComponent(id)}/rain`);
 export const getRanking = () => get<Ranking>('/v1/rankings/rises?limit=10');
 
-/** Every reading of the last `days` days, oldest first. */
-export async function getHistory(seriesId: string, days: number): Promise<Reading[]> {
+export interface History {
+  /** Oldest first. */
+  points: Reading[];
+  /** Usual time between two readings, to tell a gap from a normal interval. */
+  cadenceSeconds: number | null;
+}
+
+/** Every reading of the last `days` days. */
+export async function getHistory(seriesId: string, days: number): Promise<History> {
   const to = new Date();
   const from = new Date(to.getTime() - days * 86_400_000);
   const points: Reading[] = [];
   let cursor: string | null = null;
+  let cadenceSeconds: number | null = null;
   do {
     const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), limit: '500' });
     if (cursor) query.set('cursor', cursor);
-    const page: { points: Reading[]; nextCursor: string | null } = await get(
+    const page: { points: Reading[]; nextCursor: string | null; cadenceSeconds: number | null } = await get(
       `/v1/series/${encodeURIComponent(seriesId)}/history?${query}`,
     );
     points.push(...page.points);
+    cadenceSeconds = page.cadenceSeconds;
     cursor = page.nextCursor;
   } while (cursor);
-  return points.reverse();
+  return { points: points.reverse(), cadenceSeconds };
 }

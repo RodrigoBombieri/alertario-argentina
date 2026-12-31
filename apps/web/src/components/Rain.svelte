@@ -20,7 +20,8 @@
 
 {#if gauges.length}
   <details class="panel">
-    <summary><h2>Lluvias aguas arriba</h2> <span class="muted">hasta {amount.format(Math.max(...gauges.map((g) => g.week)))} mm en 7 días</span></summary>
+    <summary><h2>Lluvia aguas arriba</h2></summary>
+    <p>Hasta {amount.format(Math.max(...gauges.map((g) => g.week)))} mm en 7 días.</p>
     <p class="muted">Pluviómetros hasta 150 km al norte. Es contexto: no toda esa lluvia llega a este río.</p>
     <table>
       <thead><tr><th>Lugar</th><th>Último día</th><th>7 días</th></tr></thead>
@@ -38,7 +39,6 @@
 {/if}
 
 <style>
-  h2 { display: inline; margin-right: 8px; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th:not(:first-child), td:not(:first-child) { text-align: right; white-space: nowrap; }

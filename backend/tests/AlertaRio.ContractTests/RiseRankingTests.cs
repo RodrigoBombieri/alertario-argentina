@@ -19,14 +19,14 @@ public sealed class RiseRankingTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    // Station 1 rises 2 m, station 2 rises 0.5 m, station 3 only has a one-reading spike.
+    // Station 80 rises 2 m, station 81 rises 0.5 m, station 82 only has a one-reading spike.
     private sealed class FakeIna : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
-            var ids = new[] { 1, 2, 3 };
+            var ids = new[] { 80, 81, 82 };
             string json;
             if (path.EndsWith("/estaciones"))
                 json = "[" + string.Join(',', ids.Select(id =>
@@ -37,10 +37,10 @@ public sealed class RiseRankingTests
             else
                 json = "[" + string.Join(',', Enumerable.Range(23, 8).SelectMany(day => new[]
                 {
-                    Reading(1, day, "03", 3m + (day - 23) * 2m / 7),
-                    Reading(2, day, "03", day < 27 ? 4m : 4.5m),
-                    Reading(3, day, "03", 2m), Reading(3, day, "09", 2m),
-                    Reading(3, day, "15", day == 26 ? 9m : 2m),
+                    Reading(80, day, "03", 3m + (day - 23) * 2m / 7),
+                    Reading(81, day, "03", day < 27 ? 4m : 4.5m),
+                    Reading(82, day, "03", 2m), Reading(82, day, "09", 2m),
+                    Reading(82, day, "15", day == 26 ? 9m : 2m),
                 })) + "]";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -79,7 +79,7 @@ public sealed class RiseRankingTests
         using var overview = JsonDocument.Parse(await client.GetStringAsync("/v1/overview"));
         await app.StopAsync();
 
-        Assert.Equal(new[] { "ina-1 2.00", "ina-2 0.50" },
+        Assert.Equal(new[] { "ina-80 2.00", "ina-81 0.50" },
             ranking.RootElement.GetProperty("items").EnumerateArray().Select(item =>
                 FormattableString.Invariant(
                     $"{item.GetProperty("stationId").GetString()} {item.GetProperty("rise").GetDecimal():0.00}")));
