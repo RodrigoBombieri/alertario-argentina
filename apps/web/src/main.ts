@@ -1,6 +1,9 @@
 import { mount } from 'svelte';
+import { inject } from '@vercel/analytics';
 import App from './App.svelte';
 import './app.css';
+
+inject();
 
 mount(App, { target: document.getElementById('app')! });
 
