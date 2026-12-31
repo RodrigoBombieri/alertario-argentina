@@ -21,6 +21,10 @@ public static class ApiHost
     {
         var builder = WebApplication.CreateBuilder(options);
         configure?.Invoke(builder);
+        // Container hosts such as Vercel say where to listen with PORT.
+        if (builder.Configuration["PORT"] is { Length: > 0 } port &&
+            string.IsNullOrEmpty(builder.Configuration["urls"]))
+            builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi(options => options.AddDocumentTransformer(
             (document, _, _) =>
@@ -56,6 +60,12 @@ public static class ApiHost
             builder.Services.AddSingleton(services => new InaContextSource(
                 ProviderHttpClientFactory.CreateIna(),
                 services.GetRequiredService<TimeProvider>()));
+            builder.Services.AddSingleton(services =>
+            {
+                var client = ProviderHttpClientFactory.CreateGeoRef();
+                client.Timeout = TimeSpan.FromSeconds(5);
+                return new GeoRefPlaceClient(client, services.GetRequiredService<TimeProvider>());
+            });
             builder.Services.AddSingleton<InaLiveReader>();
             builder.Services.AddSingleton<IPublicDataReader>(s => s.GetRequiredService<InaLiveReader>());
             builder.Services.AddSingleton<IPersistedHistoryReader>(s => s.GetRequiredService<InaLiveReader>());
@@ -128,7 +138,7 @@ public static class ApiHost
                 throw new InvalidOperationException(
                     $"Web:Root has no index.html: {path}. Run 'npm run build' in apps/web first.");
             var files = new PhysicalFileProvider(path);
-            app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+            app.MapWebPages(path);
             app.UseStaticFiles(new StaticFileOptions
             {
                 FileProvider = files,

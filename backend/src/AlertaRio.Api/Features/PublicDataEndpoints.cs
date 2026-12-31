@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using AlertaRio.Application.Ports;
 using AlertaRio.Application.PublicData;
 using AlertaRio.Infrastructure.Live;
+using AlertaRio.Infrastructure.Providers;
 
 namespace AlertaRio.Api.Features;
 
@@ -225,10 +226,13 @@ internal static class PublicDataEndpoints
             CancellationToken cancellationToken) =>
         {
             var source = context.RequestServices.GetService<InaLiveSource>();
-            return source is null
-                ? Unconfigured(context)
-                : Results.Ok(LiveOverview.Build(
-                    await source.GetAsync(cancellationToken), clock.GetUtcNow()));
+            if (source is null) return Unconfigured(context);
+            var overview = LiveOverview.Build(
+                await source.GetAsync(cancellationToken), clock.GetUtcNow());
+            // Short shared cache so a CDN absorbs visits; browsers always ask again.
+            context.Response.Headers.CacheControl =
+                "public, max-age=0, s-maxage=300";
+            return Results.Ok(overview);
         })
         .WithName("GetLiveOverview")
         .Produces<OverviewDto>()
@@ -264,6 +268,23 @@ internal static class PublicDataEndpoints
         })
         .WithName("GetRainUpstream")
         .Produces<IReadOnlyList<RainNearbyDto>>()
+        .ProducesProblem(503);
+
+        api.MapGet("/places", async (string? query, HttpContext context, TimeProvider clock,
+            CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaLiveSource>();
+            var places = context.RequestServices.GetService<GeoRefPlaceClient>();
+            if (source is null || places is null) return Unconfigured(context);
+            var text = query?.Trim() ?? "";
+            if (text.Length is < 3 or > 80)
+                return ApiProblems.Create(context, 400, "invalidQuery", "Query must have 3 to 80 characters.");
+            return Results.Ok(Places.Build(await places.SearchAsync(text, cancellationToken),
+                await source.GetAsync(cancellationToken), clock.GetUtcNow()));
+        })
+        .WithName("SearchPlaces")
+        .Produces<PlacesDto>()
+        .ProducesProblem(400)
         .ProducesProblem(503);
 
         api.MapGet("/sources", async (IPublicDataReader reader, HttpContext context,

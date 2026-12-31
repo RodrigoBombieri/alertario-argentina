@@ -1,13 +1,16 @@
 <script lang="ts">
   import type { Reading } from '../lib/api';
-  import { day, meters, moment } from '../lib/format';
+  import { axis, day, meters, moment, segments } from '../lib/format';
+  import { ticks } from '../lib/map';
 
-  let { points, alert, evacuation }: { points: Reading[]; alert: number | null; evacuation: number | null } = $props();
+  let { points, cadence, alert, evacuation }: {
+    points: Reading[]; cadence: number | null; alert: number | null; evacuation: number | null;
+  } = $props();
 
   let width = $state(600);
   let hover = $state<number | null>(null);
   const height = 300;
-  const left = 46;
+  const left = 52;
   const bottom = 26;
   const top = 12;
 
@@ -28,12 +31,18 @@
     left + ((time - times[0]) / Math.max(times[times.length - 1] - times[0], 1)) * (width - left - 8);
   const y = (value: number) =>
     top + (1 - (value - domain[0]) / (domain[1] - domain[0])) * (height - top - bottom);
-  const line = $derived(points.map((p, i) => `${i ? 'L' : 'M'}${x(times[i])},${y(p.value)}`).join(''));
-  const ticks = $derived([0, 1, 2, 3].map((i) => domain[0] + ((domain[1] - domain[0]) * i) / 3));
+  // One path per run of readings, so missing data is not drawn as a measurement.
+  const paths = $derived(
+    segments(points, cadence).map((part) => {
+      const xy = part.map((p) => [x(Date.parse(p.observedAt)), y(p.value)]);
+      return { xy, line: xy.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join('') };
+    }),
+  );
+  const steps = $derived(ticks(domain[0], domain[1]));
   const references = $derived(
     [
-      { label: 'Alerta', level: alert, color: 'var(--warning)', offset: 13 },
-      { label: 'Evacuación', level: evacuation, color: 'var(--critical)', offset: -5 },
+      { label: 'Alerta', level: alert, color: 'var(--warning)' },
+      { label: 'Evacuación', level: evacuation, color: 'var(--critical)' },
     ].filter((r) => r.level !== null),
   );
 
@@ -48,15 +57,20 @@
 
 <div class="chart" bind:clientWidth={width}>
   <svg {width} {height} role="img" aria-label="Altura del río entre el {day(times[0])} y el {day(times[times.length - 1])}" onpointermove={move} onpointerleave={() => (hover = null)}>
-    {#each ticks as tick}
+    {#each steps as tick}
       <line x1={left} x2={width - 8} y1={y(tick)} y2={y(tick)} stroke="var(--line)" />
-      <text x={left - 6} y={y(tick) + 4} text-anchor="end">{tick.toFixed(2)}</text>
+      <text x={left - 6} y={y(tick) + 4} text-anchor="end">{axis(tick)}</text>
     {/each}
-    <path d="{line}L{x(times[times.length - 1])},{height - bottom}L{left},{height - bottom}Z" fill="var(--accent)" fill-opacity="0.12" />
-    <path d={line} fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" />
+    {#each paths as { xy, line }}
+      {#if xy.length > 1}
+        <path d="{line}L{xy[xy.length - 1][0]},{height - bottom}L{xy[0][0]},{height - bottom}Z" fill="var(--accent)" fill-opacity="0.12" />
+        <path d={line} fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" />
+      {:else}
+        <circle cx={xy[0][0]} cy={xy[0][1]} r="2.5" fill="var(--accent)" />
+      {/if}
+    {/each}
     {#each references as reference}
       <line x1={left} x2={width - 8} y1={y(reference.level!)} y2={y(reference.level!)} stroke={reference.color} stroke-dasharray="6 4" stroke-width="1.5" />
-      <text x={width - 8} y={y(reference.level!) + reference.offset} text-anchor="end">{reference.label} {meters(reference.level!)}</text>
     {/each}
     <text x={left} y={height - 6}>{day(times[0])}</text>
     <text x={width - 8} y={height - 6} text-anchor="end">{day(times[times.length - 1])}</text>
@@ -70,11 +84,20 @@
       <strong>{meters(points[hover].value)}</strong> {moment(points[hover].observedAt)}
     </div>
   {/if}
+  {#if references.length}
+    <ul>
+      {#each references as reference}
+        <li><span style:border-color={reference.color}></span>{reference.label} {meters(reference.level!)}</li>
+      {/each}
+    </ul>
+  {/if}
 </div>
 
 <style>
   .chart { position: relative; }
   svg { display: block; touch-action: pan-y; }
-  text { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
-  .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 0.75rem; white-space: nowrap; pointer-events: none; }
+  ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 6px 0 0; padding: 0; font-size: 0.875rem; color: var(--muted); }
+  li span { display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 2px dashed; }
+  text { font-size: 14px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+  .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 0.875rem; white-space: nowrap; pointer-events: none; }
 </style>

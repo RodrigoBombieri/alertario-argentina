@@ -57,7 +57,7 @@ public sealed class InaLiveReader(InaLiveSource source, TimeProvider clock)
         if (station is null) return null;
         var latest = station.Readings[^1];
         var now = clock.GetUtcNow();
-        var freshness = now - latest.ObservedAt <= TimeSpan.FromHours(36) ? "fresh" : "stale";
+        var freshness = now - latest.ObservedAt <= InaLiveSource.OutdatedAfter ? "fresh" : "stale";
         var height = new MeasurementDto(station.SeriesId, latest.Value, "m", latest.ObservedAt,
             latest.UpdatedAt, now, "unvalidated", freshness, SourceId);
         int[] windows = [1, 3, 6, 12, 24];

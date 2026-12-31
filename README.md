@@ -12,7 +12,7 @@ Web para ver la altura de los ríos argentinos, las crecidas más pronunciadas d
 
 ## Así se ve
 
-Capturas reales con datos sin validar del 30/12/2026.
+Capturas reales con datos sin validar del 31/12/2026.
 
 <p align="center">
   <img src="docs/images/web-inicio.png" width="520" alt="Inicio con el resumen por estado y las crecidas de la semana">
@@ -23,15 +23,17 @@ Capturas reales con datos sin validar del 30/12/2026.
 
 - Resumen de estaciones sobre alerta y evacuación, con filtro de un toque.
 - Ranking de las crecidas de la semana, recalculado cada día.
-- Búsqueda por estación, río o provincia, y orden por urgencia o subida.
-- Ficha con nivel, cuánto falta para alerta o evacuación, velocidad de subida, historial y fuente.
+- Búsqueda por estación, río, provincia o localidad (con las estaciones más cercanas), y orden por urgencia o subida.
+- Ficha con nivel, cuánto subió o bajó en 24 h, cuánto falta para alerta o evacuación, historial y fuente.
+- Una dirección propia por estación (`/rio/uruguay/colon`), con título y descripción para buscadores y WhatsApp.
+- Aviso cuando los datos tienen más de 3 horas.
 - El río de arriba hacia abajo, comparación con crecidas anteriores y lluvias aguas arriba.
 - Teléfonos de emergencia en estaciones en alerta, y botón para compartir.
 - Última copia disponible sin señal, con su fecha.
 - Mapa de estaciones y favoritos guardados en el navegador, sin cuenta.
 - Modo claro y oscuro según el sistema.
 
-**Estado:** funciona localmente con datos del INA y de la Dirección de Hidráulica de Entre Ríos. No está publicada: antes hay que resolver los [permisos de las fuentes](DATA-SOURCES.md).
+**Estado:** el dominio es [alertario.com.ar](https://alertario.com.ar); ver [cómo desplegar](DEPLOYMENT.md#vercel). Los [permisos de las fuentes](docs/PERMISOS.md) no están confirmados.
 
 ## Ejecutar
 

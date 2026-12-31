@@ -720,6 +720,55 @@
         }
       }
     },
+    "/v1/places": {
+      "get": {
+        "tags": [
+          "AlertaRio.Api"
+        ],
+        "operationId": "SearchPlaces",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources": {
       "get": {
         "tags": [
@@ -1075,6 +1124,38 @@
           }
         }
       },
+      "NearbyStationDto": {
+        "required": [
+          "stationId",
+          "path",
+          "name",
+          "river",
+          "distanceKm"
+        ],
+        "type": "object",
+        "properties": {
+          "stationId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "river": {
+            "type": "string"
+          },
+          "distanceKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "NoticeCoverageDto": {
         "required": [
           "status",
@@ -1148,6 +1229,7 @@
       "OverviewDto": {
         "required": [
           "fetchedAt",
+          "stale",
           "stations"
         ],
         "type": "object",
@@ -1155,6 +1237,9 @@
           "fetchedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "stale": {
+            "type": "boolean"
           },
           "stations": {
             "type": "array",
@@ -1182,7 +1267,9 @@
           "trend",
           "source",
           "secondary",
-          "rate"
+          "rate",
+          "reach",
+          "path"
         ],
         "type": "object",
         "properties": {
@@ -1292,6 +1379,55 @@
                 "$ref": "#/components/schemas/RiseRateDto"
               }
             ]
+          },
+          "reach": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "PlaceDto": {
+        "required": [
+          "name",
+          "province",
+          "nearest"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "nearest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NearbyStationDto"
+            }
+          }
+        }
+      },
+      "PlacesDto": {
+        "required": [
+          "attribution",
+          "places"
+        ],
+        "type": "object",
+        "properties": {
+          "attribution": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceDto"
+            }
           }
         }
       },
@@ -1429,7 +1565,9 @@
           "fromValue",
           "fromAt",
           "toValue",
-          "toAt"
+          "toAt",
+          "peakValue",
+          "peakAt"
         ],
         "type": "object",
         "properties": {
@@ -1474,6 +1612,18 @@
             "format": "double"
           },
           "toAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "peakValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "peakAt": {
             "type": "string",
             "format": "date-time"
           }

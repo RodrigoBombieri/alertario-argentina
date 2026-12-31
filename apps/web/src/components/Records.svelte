@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getRecords, type Records, type Station } from '../lib/api';
-  import { date, meters } from '../lib/format';
+  import { date, meters, recordHeadline } from '../lib/format';
 
   let { station }: { station: Station } = $props();
   let records = $state<Records | null>(null);
@@ -21,22 +21,14 @@
   const record = $derived(records?.peaks[0]);
 </script>
 
-<section class="panel">
-  <h2>Comparado con sus mayores crecidas</h2>
+<details class="panel">
+  <summary><h2>Crecidas anteriores</h2></summary>
   {#if failed}
     <p class="muted">No hay histórico disponible.</p>
   {:else if !records || !record}
     <p class="muted">Buscando el histórico… puede tardar unos segundos.</p>
   {:else}
-    <p class="headline">
-      {#if station.value < record.value}
-        Hoy está <strong>{meters(record.value - station.value)} por debajo</strong> del máximo registrado.
-      {:else}
-        Hoy <strong>iguala o supera</strong> el máximo registrado.
-      {/if}
-    </p>
-    <details>
-    <summary>Ver las cinco mayores</summary>
+    <p class="headline">{recordHeadline(station.value, records)}</p>
     <ol>
       {#each records.peaks.slice(0, 5) as peak (peak.year)}
         <li>
@@ -51,10 +43,9 @@
         <strong>{meters(station.value)}</strong>
       </li>
     </ol>
-    <p class="muted">Máximo de cada año, los cinco más altos. Hay registros desde {new Date(records.since).getFullYear()}, pueden tener huecos y no están validados.</p>
-    </details>
+    <p class="muted">Máximo de cada año, los cinco más altos (cálculo propio). Los registros pueden tener huecos y no están validados.</p>
   {/if}
-</section>
+</details>
 
 <style>
   .headline { margin: 6px 0; }

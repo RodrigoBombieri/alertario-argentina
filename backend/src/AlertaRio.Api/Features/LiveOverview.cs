@@ -6,19 +6,22 @@ public sealed record OverviewStationDto(
     string StationId, string SeriesId, string Name, string River, string Province,
     double Latitude, double Longitude, decimal Value, DateTimeOffset ObservedAt,
     decimal? Change24h, decimal? AlertLevel, decimal? EvacuationLevel, string State,
-    IReadOnlyList<decimal> Trend, string Source, SecondarySource? Secondary, RiseRateDto? Rate);
+    IReadOnlyList<decimal> Trend, string Source, SecondarySource? Secondary, RiseRateDto? Rate,
+    // Stretch of the river when INA splits it, and the public address of the station.
+    string? Reach, string Path);
 
 // How fast the level moved, and over how many hours that was measured.
 public sealed record RiseRateDto(decimal CmPerHour, int Hours);
 
 public sealed record OverviewDto(
-    DateTimeOffset FetchedAt, IReadOnlyList<OverviewStationDto> Stations);
+    DateTimeOffset FetchedAt, bool Stale, IReadOnlyList<OverviewStationDto> Stations);
 
 // Everything the web home page and map need, in one response.
 internal static class LiveOverview
 {
     public static OverviewDto Build(LiveSnapshot snapshot, DateTimeOffset now) =>
-        new(snapshot.FetchedAt, snapshot.Stations.Select(station =>
+        new(snapshot.FetchedAt, now - snapshot.FetchedAt > InaLiveSource.StaleAfter,
+            snapshot.Stations.Select(station =>
         {
             var latest = station.Readings[^1];
             var daily = RiseRanking.DailyMedians(station.Readings
@@ -26,19 +29,23 @@ internal static class LiveOverview
             var dayBefore = station.Readings.LastOrDefault(item =>
                 item.ObservedAt <= latest.ObservedAt.AddHours(-23.5) &&
                 item.ObservedAt >= latest.ObservedAt.AddHours(-24.5));
-            var state = now - latest.ObservedAt > TimeSpan.FromHours(48) ? "outdated"
+            var outdated = now - latest.ObservedAt > InaLiveSource.OutdatedAfter;
+            var state = outdated ? "outdated"
                 : latest.Value >= station.EvacuationLevel ? "evacuation"
                 : latest.Value >= station.AlertLevel ? "alert"
                 : latest.Value <= station.LowWaterLevel ? "low"
-                : station is { AlertLevel: null, EvacuationLevel: null, LowWaterLevel: null } ? "unrated"
+                // Without a flood level nothing says the river is at a normal height.
+                : station is { AlertLevel: null, EvacuationLevel: null } ? "unrated"
                 : "normal";
+            var (river, reach) = StationPaths.River(station.River);
             return new OverviewStationDto(station.Id, station.SeriesId, station.Name,
-                station.River, station.Province, station.Latitude, station.Longitude,
+                river, station.Province, station.Latitude, station.Longitude,
                 latest.Value, latest.ObservedAt,
-                dayBefore is null ? null : latest.Value - dayBefore.Value,
+                outdated || dayBefore is null ? null : latest.Value - dayBefore.Value,
                 station.AlertLevel, station.EvacuationLevel, state,
                 daily.Select(point => point.Value).ToArray(), station.Source,
-                station.Secondary, state == "outdated" ? null : Rate(station.Readings));
+                station.Secondary, outdated ? null : Rate(station.Readings),
+                reach, StationPaths.For(station.Id, station.Name, station.River));
         }).ToArray());
 
     // Prefers a reading about six hours old; scales read once a day fall back to 24 hours.

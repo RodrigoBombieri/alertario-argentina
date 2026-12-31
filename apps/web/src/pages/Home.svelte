@@ -1,114 +1,184 @@
 <script lang="ts">
+  import PlaceSuggestions from '../components/PlaceSuggestions.svelte';
+  import RowSkeleton from '../components/RowSkeleton.svelte';
   import StationRow from '../components/StationRow.svelte';
   import Waves from '../components/Waves.svelte';
-  import type { State } from '../lib/api';
-  import { day, meters, moment, plain, severity, signed, stateColor, stateLabel } from '../lib/format';
-  import { app } from '../lib/store.svelte';
+  import { day, group, groupLabel, meters, moment, plain, severity, signed, trend, type Group } from '../lib/format';
+  import { heading } from '../lib/focus';
+  import { stationHref } from '../lib/links';
+  import { app, refresh } from '../lib/store.svelte';
 
-  let query = $state('');
-  let river = $state('');
-  let status = $state<State | ''>('');
-  let order = $state('severity');
+  const orders: Record<string, string> = {
+    severity: 'Más críticas primero',
+    change: 'Mayor subida en 24 h',
+    name: 'Por nombre',
+  };
+  const tiles: Group[] = ['evacuation', 'alert', 'normal'];
+  const filters = app.filters;
+
   let shown = $state(12);
+  let panel = $state(false);
+  let allRises = $state(false);
 
   const stations = $derived(app.overview?.stations ?? []);
-  const rivers = $derived([...new Set(stations.map((s) => s.river))].sort());
+  const byId = $derived(new Map(stations.map((s) => [s.stationId, s])));
+  const rivers = $derived([...new Set(stations.map((s) => s.river))].sort((a, b) => a.localeCompare(b, 'es')));
   const filtered = $derived(
     stations
       .filter(
         (s) =>
-          (!river || s.river === river) &&
-          (!status || s.state === status) &&
-          plain(`${s.name} ${s.river} ${s.province}`).includes(plain(query.trim())),
+          (!filters.river || s.river === filters.river) &&
+          (!filters.group || group(s.state) === filters.group) &&
+          plain(`${s.name} ${s.river} ${s.reach ?? ''} ${s.province}`).includes(plain(filters.query.trim())),
       )
       .sort((a, b) => {
-        if (order === 'change') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
-        if (order === 'severity') return severity.indexOf(a.state) - severity.indexOf(b.state) || a.name.localeCompare(b.name, 'es');
+        if (filters.order === 'change') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
+        if (filters.order === 'severity') return severity.indexOf(a.state) - severity.indexOf(b.state) || a.name.localeCompare(b.name, 'es');
         return a.name.localeCompare(b.name, 'es');
       }),
   );
-  const count = (state: State) => stations.filter((s) => s.state === state).length;
-  const items = $derived(app.ranking?.items ?? []);
-  const largest = $derived(items[0]?.rise ?? 1);
-  const tiles: State[] = ['evacuation', 'alert', 'normal'];
+  const favorites = $derived(app.favorites.flatMap((id) => byId.get(id) ?? []));
+  const filtering = $derived(Boolean(filters.query.trim() || filters.river || filters.group));
+  const count = (wanted: Group) => stations.filter((s) => group(s.state) === wanted).length;
 
-  function select(state: State) {
-    status = status === state ? '' : state;
+  const items = $derived(app.ranking?.items ?? []);
+  const rises = $derived(allRises ? items : items.slice(0, 3));
+
+  const toList = () => document.getElementById('estaciones')?.scrollIntoView({ behavior: 'smooth' });
+
+  function select(wanted: Group) {
+    filters.group = filters.group === wanted ? '' : wanted;
     shown = 12;
-    document.getElementById('estaciones')?.scrollIntoView({ behavior: 'smooth' });
+    if (filters.group) toList();
+  }
+
+  function clear() {
+    Object.assign(filters, { query: '', river: '', group: '' });
+    shown = 12;
   }
 </script>
 
 <div class="stack">
   <section class="hero">
     <Waves />
-    <h1>Altura de los ríos hoy</h1>
-    <p>Alturas de los ríos argentinos medidas por Prefectura Naval y sensores de la Red Hidrológica Nacional.</p>
-    {#if app.overview}
-      <p class="updated">{stations.length} estaciones · datos consultados el {moment(app.overview.fetchedAt)}</p>
-    {/if}
+    <form role="search" onsubmit={(event) => { event.preventDefault(); toList(); }}>
+      <h1 {@attach heading}><label for="buscar">¿Qué río o ciudad querés ver?</label></h1>
+      <input id="buscar" type="search" placeholder="Ej.: Colón, Gualeguay, Santa Fe" autocomplete="off" bind:value={filters.query} oninput={() => (shown = 12)} />
+    </form>
+    <p class="small">
+      Datos sin validar. No es un aviso oficial.
+      {#if app.overview}<br />Consultados el {moment(app.overview.fetchedAt)}.{/if}
+    </p>
   </section>
 
-  <section class="tiles" aria-label="Filtrar por estado">
-    {#each tiles as state}
-      <button class="panel tile" style:--state={stateColor[state]} aria-pressed={status === state} onclick={() => select(state)}>
-        <strong>{app.overview ? count(state) : '—'}</strong>
-        <span class="muted"><span class="icon" aria-hidden="true">{stateLabel[state].icon}</span> {stateLabel[state].text}</span>
+  <section aria-label="Estaciones por estado">
+    <div class="tiles">
+      {#each tiles as tile}
+        <button class="panel tile" style:--state={groupLabel[tile].color} aria-pressed={filters.group === tile} onclick={() => select(tile)}>
+          <strong>{app.overview ? count(tile) : '—'}</strong>
+          <span><span class="icon" aria-hidden="true">{groupLabel[tile].icon}</span> {groupLabel[tile].text}</span>
+        </button>
+      {/each}
+    </div>
+    <div class="other">
+      <button class="link" aria-pressed={filters.group === 'other'} onclick={() => select('other')}>
+        ○ Otras: {app.overview ? count('other') : '—'} <span class="muted">(aguas bajas, sin nivel o sin datos)</span>
       </button>
-    {/each}
+    </div>
   </section>
 
   <div class="columns">
+    <div class="stack">
+      {#if favorites.length && !filtering}
+        <section class="panel">
+          <h2>Tus favoritos</h2>
+          <ul class="list">
+            {#each favorites as station (station.stationId)}<li><StationRow {station} /></li>{/each}
+          </ul>
+        </section>
+      {/if}
+
+      <section class="panel" id="estaciones">
+        <div class="head">
+          <h2>Estaciones</h2>
+          <button class="btn toggle" aria-expanded={panel} onclick={() => (panel = !panel)}>Filtrar</button>
+        </div>
+        <div class={["filters", { open: panel }]}>
+          <select class="field" aria-label="Río" bind:value={filters.river} onchange={() => (shown = 12)}>
+            <option value="">Todos los ríos</option>
+            {#each rivers as name}<option>{name}</option>{/each}
+          </select>
+          <select class="field" aria-label="Orden" bind:value={filters.order}>
+            {#each Object.entries(orders) as [value, text]}<option {value}>{text}</option>{/each}
+          </select>
+        </div>
+        {#if filtering || filters.order !== 'severity'}
+          <ul class="chips" aria-label="Filtros activos">
+            {#if filters.query.trim()}<li><button class="btn" onclick={() => (filters.query = '')}>«{filters.query.trim()}» ✕<span class="sr"> quitar búsqueda</span></button></li>{/if}
+            {#if filters.group}<li><button class="btn" onclick={() => (filters.group = '')}>{groupLabel[filters.group].text} ✕<span class="sr"> quitar filtro</span></button></li>{/if}
+            {#if filters.river}<li><button class="btn" onclick={() => (filters.river = '')}>{filters.river} ✕<span class="sr"> quitar río</span></button></li>{/if}
+            {#if filters.order !== 'severity'}<li><button class="btn" onclick={() => (filters.order = 'severity')}>{orders[filters.order]} ✕<span class="sr"> quitar orden</span></button></li>{/if}
+          </ul>
+          <p class="muted" role="status">{filtered.length} {filtered.length === 1 ? 'estación' : 'estaciones'}</p>
+        {/if}
+
+        {#if app.overview}
+          <ul class="list">
+            {#each filtered.slice(0, shown) as station (station.stationId)}
+              <li><StationRow {station} /></li>
+            {/each}
+          </ul>
+          {#if !filtered.length}
+            <p class="empty">No encontramos estaciones con eso. Probá con otro nombre o <button class="link" onclick={clear}>quitá los filtros</button>.</p>
+            {#if !filters.river && !filters.group}<PlaceSuggestions query={filters.query} />{/if}
+          {/if}
+          {#if filtered.length > shown}
+            <button class="btn primary more" onclick={() => (shown += 20)}>Ver más ({filtered.length - shown})</button>
+          {/if}
+        {:else if app.failed}
+          <p class="empty">Alturas no disponibles. <button class="link" onclick={refresh}>Reintentar</button></p>
+        {:else}
+          <RowSkeleton />
+        {/if}
+      </section>
+    </div>
+
     <section class="panel">
       <h2>Crecidas de la semana</h2>
       {#if app.ranking}
-        <p class="muted">Del {day(app.ranking.from)} al {day(app.ranking.to)} · mayor subida del nivel diario · se actualiza cada día</p>
+        <p class="muted">Del {day(app.ranking.from)} al {day(app.ranking.to)}. Mayor subida del nivel diario (cálculo propio).</p>
       {/if}
-      <ol class="list">
-        {#each items as item, index (item.stationId)}
-          <li>
-            <a class="rise" href="#/estacion/{item.stationId}">
-              <span class="place">{index + 1}</span>
-              <span class="who">
-                <strong>{item.stationName}</strong>
-                <span class="muted">{item.riverName} · {meters(item.fromValue)} → {meters(item.toValue)}</span>
-                <span class="bar" style:width="{(item.rise / largest) * 100}%"></span>
-              </span>
-              <strong>{signed(item.rise)}</strong>
-            </a>
-          </li>
-        {:else}
-          <li class="muted">{app.ranking ? 'No se registraron crecidas esta semana.' : 'Cargando…'}</li>
-        {/each}
-      </ol>
-    </section>
-
-    <section class="panel" id="estaciones">
-      <h2>Estaciones</h2>
-      <div class="filters">
-        <input class="field" type="search" placeholder="Buscar estación, río o provincia" aria-label="Buscar" bind:value={query} oninput={() => (shown = 12)} />
-        <select class="field" aria-label="Río" bind:value={river} onchange={() => (shown = 12)}>
-          <option value="">Todos los ríos</option>
-          {#each rivers as name}<option>{name}</option>{/each}
-        </select>
-        <select class="field" aria-label="Orden" bind:value={order}>
-          <option value="severity">Más críticas primero</option>
-          <option value="change">Mayor subida en 24 h</option>
-          <option value="name">Por nombre</option>
-        </select>
-      </div>
-      {#if status}
-        <p class="muted">Solo «{stateLabel[status].text}» ({filtered.length}). <button class="link" onclick={() => (status = '')}>Quitar filtro</button></p>
+      {#if app.rankingFailed}
+        <p class="muted" role="status">
+          {app.ranking ? 'No se pudo actualizar; se muestra el último recibido.' : 'El ranking no está disponible ahora. Las alturas no se ven afectadas.'}
+        </p>
       {/if}
-      <ul class="list">
-        {#each filtered.slice(0, shown) as station (station.stationId)}
-          <li><StationRow {station} /></li>
-        {:else}
-          <li class="muted">{app.overview ? 'No hay estaciones con esos filtros.' : 'Cargando…'}</li>
-        {/each}
-      </ul>
-      {#if filtered.length > shown}
-        <button class="more" onclick={() => (shown += 20)}>Ver más ({filtered.length - shown})</button>
+      {#if app.ranking}
+        <ol class="list">
+          {#each rises as item, index (item.stationId)}
+            {const now = $derived(byId.get(item.stationId))}
+            <li>
+              <a class="rise" href={stationHref(now ?? item)}>
+                <span class="place">{index + 1}</span>
+                <span class="who">
+                  <strong>{item.stationName}</strong>
+                  <span class="muted">{item.riverName} · máximo {meters(item.peakValue)} el {day(item.peakAt)}</span>
+                  <span class="muted">{now ? trend(now).text : 'Tendencia no disponible'}</span>
+                </span>
+                <strong>{signed(item.rise)}</strong>
+              </a>
+            </li>
+          {:else}
+            <li class="empty">No se registraron crecidas esta semana.</li>
+          {/each}
+        </ol>
+        {#if items.length > 3}
+          <button class="btn more" aria-expanded={allRises} onclick={() => (allRises = !allRises)}>
+            {allRises ? 'Ver menos' : `Ver las ${items.length}`}
+          </button>
+        {/if}
+      {:else if !app.rankingFailed}
+        <RowSkeleton rows={3} />
       {/if}
     </section>
   </div>
@@ -116,29 +186,38 @@
 
 <style>
   ol { list-style: none; margin: 0; padding: 0; }
-  .updated { font-size: 0.8rem; margin-top: 14px; opacity: 0.85; }
-  .tiles { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: -52px clamp(8px, 3vw, 36px) 0; position: relative; z-index: 2; }
-  .tile { display: flex; align-items: center; gap: 12px; text-align: left; padding-block: 12px; border-bottom: 4px solid var(--state); }
-  .tile strong { font-size: 2.1rem; line-height: 1.1; color: var(--state); letter-spacing: -0.03em; }
+  form { display: grid; gap: 12px; margin-bottom: 10px; }
+  input { width: 100%; min-height: 52px; border: 0; border-radius: 16px; padding: 12px 16px; font-size: 1.05rem; background: #fff; color: #0f2f3a; }
+  input::placeholder { color: #54707b; }
+  .hero input:focus-visible { outline: 3px solid #a5ebe6; }
+  .tiles { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile { display: grid; justify-items: center; gap: 0; padding: 8px 4px; border-bottom: 4px solid var(--state); font-weight: 600; font-size: 0.875rem; }
+  .tile strong { font-size: 1.75rem; line-height: 1.15; color: var(--state); }
   .icon { color: var(--state); }
-  .tile[aria-pressed='true'] { background: color-mix(in srgb, var(--state) 10%, var(--surface)); border-color: var(--state); }
-  #estaciones { scroll-margin-top: 80px; }
-  .columns { display: grid; gap: 18px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
-  .rise { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 4px; }
-  .rise:hover strong { color: var(--accent); }
-  .who { display: grid; min-width: 0; }
-  .place { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); color: var(--accent); font-weight: 800; }
-  .bar { height: 4px; border-radius: 4px; background: var(--accent); margin-top: 4px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
-  .filters input { flex: 1 1 100%; }
+  .tile[aria-pressed='true'] { background: color-mix(in srgb, var(--state) 12%, var(--surface)); border-color: var(--state); }
+  .other { display: flex; justify-content: center; }
+  .link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; min-height: 44px; }
+  .link[aria-pressed='true'] { font-weight: 800; }
+  .columns { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  #estaciones { scroll-margin-top: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .filters { display: none; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .filters.open { display: flex; }
   .filters select { flex: 1 1 170px; }
-  .more { width: 100%; margin-top: 12px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; padding: 12px; }
-  .link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0; }
-  @media (max-width: 900px) {
-    .columns { grid-template-columns: minmax(0, 1fr); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 6px; padding: 0; }
+  .empty { padding: 16px 0; }
+  .more { width: 100%; margin-top: 12px; }
+  .rise { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 2px; }
+  .who { display: grid; min-width: 0; }
+  .place { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); font-weight: 800; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  @media (min-width: 700px) {
+    .toggle { display: none; }
+    .filters { display: flex; }
+    form { max-width: 640px; }
   }
-  @media (max-width: 760px) {
-    .tiles { margin-inline: 8px; gap: 8px; }
-    .tile { display: grid; gap: 2px; align-content: start; padding: 10px; }
+  @media (min-width: 960px) {
+    .columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   }
 </style>

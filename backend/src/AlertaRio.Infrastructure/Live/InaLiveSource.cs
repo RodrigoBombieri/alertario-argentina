@@ -34,6 +34,10 @@ public sealed class InaLiveSource(
     private const string Base = "https://alerta.ina.gob.ar/a5/obs/puntual/";
     private const int MaxBytes = 16 * 1024 * 1024;
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
+    // A station silent for longer than this has no current level.
+    public static readonly TimeSpan OutdatedAfter = TimeSpan.FromHours(36);
+    // A copy of all the data older than this must be announced.
+    public static readonly TimeSpan StaleAfter = TimeSpan.FromHours(3);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(2);
     private readonly SemaphoreSlim gate = new(1, 1);
     private LiveSnapshot? snapshot;
@@ -163,13 +167,10 @@ public sealed class InaLiveSource(
     private static async Task AddProvincialAsync(List<LiveStation> stations,
         ProvincialLevelsClient provincial, CancellationToken token)
     {
-        foreach (var (code, stationName) in new[]
-                 {
-                     ("PR", "Puerto Ruiz"), ("RT", "Rosario del Tala (sensor)")
-                 })
+        // INA station identifiers: Puerto Ruiz (Prefectura) and Rosario del Tala (sensor).
+        foreach (var (code, stationId) in new[] { ("PR", 46), ("RT", 2203) })
         {
-            var index = stations.FindIndex(item =>
-                item.River == "Gualeguay" && item.Name == stationName);
+            var index = stations.FindIndex(item => item.ExternalId == stationId);
             if (index < 0) continue;
             var secondary = await provincial.GetAsync(code, token);
             if (secondary is not null)

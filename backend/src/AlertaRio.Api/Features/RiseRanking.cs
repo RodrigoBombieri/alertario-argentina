@@ -1,5 +1,6 @@
 using AlertaRio.Application.Ports;
 using AlertaRio.Application.PublicData;
+using AlertaRio.Infrastructure.Live;
 
 namespace AlertaRio.Api.Features;
 
@@ -21,6 +22,7 @@ internal static class RiseRanking
 
         foreach (var station in await reader.ListStationsAsync(500, cancellationToken))
         {
+            if (reader is InaLiveReader && !RankedStations.Ids.Contains(station.Id)) continue;
             RiseRankingItemDto? best = null;
             foreach (var seriesId in station.SeriesIds)
             {
@@ -41,15 +43,17 @@ internal static class RiseRanking
                 if (unit != "m") continue;
                 // A station that stopped reporting has no current rise.
                 if (!points.Any(point => point.ObservedAt >= to.AddDays(-2))) continue;
-                var rise = LargestRise(DailyMedians(
-                        points.Select(point => (point.ObservedAt, point.Value)))
-                    .Select(day => new HistoryPointDto(day.At, day.Value)));
+                var days = DailyMedians(points.Select(point => (point.ObservedAt, point.Value)))
+                    .Select(day => new HistoryPointDto(day.At, day.Value)).ToArray();
+                var rise = LargestRise(days);
                 if (rise is not { } found) continue;
+                var peak = days.MaxBy(day => day.Value)!;
                 var value = found.To.Value - found.From.Value;
                 if (best is null || value > best.Rise)
                     best = new RiseRankingItemDto(station.Id, station.Name,
                         station.RiverName, value, unit, found.From.Value,
-                        found.From.ObservedAt, found.To.Value, found.To.ObservedAt);
+                        found.From.ObservedAt, found.To.Value, found.To.ObservedAt,
+                        peak.Value, peak.ObservedAt);
             }
             if (best is not null) items.Add(best);
         }
