@@ -32,7 +32,8 @@ internal static class ProviderJsonTransport
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static async Task<string> GetAsync(
-        HttpClient client, Uri requestUri, CancellationToken cancellationToken)
+        HttpClient client, Uri requestUri, CancellationToken cancellationToken,
+        int maxBytes = MaxResponseBytes)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -57,7 +58,7 @@ internal static class ProviderJsonTransport
                     if (response.StatusCode != HttpStatusCode.OK)
                         throw new ProviderFetchException(ProviderFetchFailure.HttpStatus,
                             "Provider did not return HTTP 200.", response.StatusCode);
-                    return await ReadJsonAsync(response, timeout.Token);
+                    return await ReadJsonAsync(response, maxBytes, timeout.Token);
                 }
                 catch (HttpRequestException) when (attempt + 1 < MaxAttempts)
                 {
@@ -94,13 +95,13 @@ internal static class ProviderJsonTransport
     }
 
     private static async Task<string> ReadJsonAsync(
-        HttpResponseMessage response, CancellationToken cancellationToken)
+        HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
     {
         if (!string.Equals(response.Content.Headers.ContentType?.MediaType,
                 "application/json", StringComparison.OrdinalIgnoreCase))
             throw new ProviderFetchException(ProviderFetchFailure.InvalidContentType,
                 "Provider did not return JSON.");
-        if (response.Content.Headers.ContentLength > MaxResponseBytes)
+        if (response.Content.Headers.ContentLength > maxBytes)
             throw new ProviderFetchException(ProviderFetchFailure.TooLarge,
                 "Provider JSON response exceeds the size limit.");
 
@@ -111,7 +112,7 @@ internal static class ProviderJsonTransport
         {
             var read = await input.ReadAsync(buffer, cancellationToken);
             if (read == 0) break;
-            if (output.Length + read > MaxResponseBytes)
+            if (output.Length + read > maxBytes)
                 throw new ProviderFetchException(ProviderFetchFailure.TooLarge,
                     "Provider JSON response exceeds the size limit.");
             output.Write(buffer, 0, read);

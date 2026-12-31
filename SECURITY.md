@@ -2,21 +2,20 @@
 
 ## Comportamiento actual
 
-- Consulta sin cuenta, GPS, identificador de instalación ni token push.
-- Favoritos y caché en SQLite; reglas e historial de seguimiento en el dispositivo.
-- Android solicita permiso para avisos. La entrega es local y no incluye FCM/APNs.
-- La versión release exige API HTTPS y clave privada de firma. El manifiesto desactiva backup automático de la app.
-- Un 403/404 invalida copias afectadas; sin red, una copia puede persistir hasta volver a consultar.
-- Fuentes y asociaciones se revisan en cada lectura publicada; revocar derechos deja de exponer esos datos.
+- Consulta sin cuenta, GPS ni identificador de instalación.
+- Favoritos y última copia de los datos en el almacenamiento local del navegador; los favoritos no se envían a la API.
+- Compartir abre el diálogo del sistema o WhatsApp solo cuando la persona lo pide.
+- El mapa pide imágenes al Instituto Geográfico Nacional, que recibe la IP del visitante.
+- Fuentes y asociaciones se revisan en cada lectura publicada; revocar derechos deja de exponer esos datos. El modo `LiveData` no pasa por esas aprobaciones: es solo para uso local.
 
 ## Operación
 
-Guardar cadenas de conexión, `.env`, `key.properties` y keystores fuera de Git. Restringir acceso a PostgreSQL y a backups. Conservar copias cifradas fuera del servidor y ensayar restore.
+Guardar cadenas de conexión y `.env` fuera de Git. Restringir acceso a PostgreSQL y a backups. Conservar copias cifradas fuera del servidor y ensayar restore.
 
-Revisar logs y retención del hosting: la ausencia de cuentas no significa ausencia de datos técnicos, como IP. Si se activa cartografía externa, revisar también las prácticas del proveedor.
+Revisar logs y retención del hosting: la ausencia de cuentas no significa ausencia de datos técnicos, como IP.
 
 ## Antes de publicar
 
-Definir responsable/contacto, política de privacidad pública y acceso desde la app. Completar Data safety según el binario, SDK y servicios realmente usados. Esta documentación técnica no sustituye esa política.
+Usar HTTPS y definir responsable, contacto y política de privacidad pública. Esta documentación técnica no sustituye esa política.
 
-Borrar datos de Android o desinstalar elimina el estado local. [Preparación de Google Play](docs/PLAY-STORE.md) · [Operación](docs/runbooks/F11-OPERATIONS.md)
+[Operación](docs/runbooks/F11-OPERATIONS.md)

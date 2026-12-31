@@ -5,7 +5,7 @@
 **/bin
 **/obj
 **/TestResults
-apps/mobile/build
-apps/mobile/.dart_tool
+apps/web/node_modules
+apps/web/dist
 docs
 infrastructure

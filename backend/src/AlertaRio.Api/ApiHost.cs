@@ -1,7 +1,11 @@
+using System.Diagnostics;
 using AlertaRio.Api.Features;
 using AlertaRio.Application.Ports;
 using AlertaRio.Infrastructure.Ingestion;
+using AlertaRio.Infrastructure.Live;
+using AlertaRio.Infrastructure.Providers;
 using AlertaRio.Infrastructure.Synthetic;
+using Microsoft.Extensions.FileProviders;
 using Npgsql;
 
 namespace AlertaRio.Api;
@@ -35,7 +39,29 @@ public static class ApiHost
         if (publishedEnabled && (persistedSummaryEnabled || syntheticEnabled || collectingEnabled))
             throw new InvalidOperationException(
                 "Published data cannot be combined with preview or cold-start modes.");
-        if (publishedEnabled || persistedSummaryEnabled)
+        var liveEnabled = builder.Configuration.GetValue<bool>("LiveData:Enabled");
+        if (liveEnabled && (publishedEnabled || persistedSummaryEnabled ||
+            syntheticEnabled || collectingEnabled))
+            throw new InvalidOperationException("Live data cannot be combined with other modes.");
+        if (liveEnabled)
+        {
+            builder.Services.AddSingleton(services => new InaLiveSource(
+                ProviderHttpClientFactory.CreateIna(),
+                services.GetRequiredService<TimeProvider>(),
+                new ProvincialLevelsClient(new HttpClient
+                {
+                    Timeout = TimeSpan.FromSeconds(10),
+                    MaxResponseContentBufferSize = 256 * 1024
+                })));
+            builder.Services.AddSingleton(services => new InaContextSource(
+                ProviderHttpClientFactory.CreateIna(),
+                services.GetRequiredService<TimeProvider>()));
+            builder.Services.AddSingleton<InaLiveReader>();
+            builder.Services.AddSingleton<IPublicDataReader>(s => s.GetRequiredService<InaLiveReader>());
+            builder.Services.AddSingleton<IPersistedHistoryReader>(s => s.GetRequiredService<InaLiveReader>());
+            builder.Services.AddSingleton<IPersistedStationMapReader>(s => s.GetRequiredService<InaLiveReader>());
+        }
+        else if (publishedEnabled || persistedSummaryEnabled)
         {
             var connectionString = builder.Configuration.GetConnectionString("Ingestion")
                 ?? throw new InvalidOperationException("Ingestion connection string is required.");
@@ -77,8 +103,40 @@ public static class ApiHost
 
         var app = builder.Build();
         app.UseExceptionHandler();
+        app.Use(async (context, next) =>
+        {
+            try
+            {
+                await next(context);
+            }
+            catch (ProviderFetchException) when (!context.Response.HasStarted)
+            {
+                await ApiProblems.Create(context, StatusCodes.Status503ServiceUnavailable,
+                    "sourceUnavailable", "The data source did not respond.")
+                    .ExecuteAsync(context);
+            }
+        });
 
         if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
+        // Optional: serve the compiled web app from the same origin as the API.
+        var webRoot = app.Configuration["Web:Root"];
+        if (!string.IsNullOrWhiteSpace(webRoot))
+        {
+            var path = Path.GetFullPath(webRoot);
+            if (!File.Exists(Path.Combine(path, "index.html")))
+                throw new InvalidOperationException(
+                    $"Web:Root has no index.html: {path}. Run 'npm run build' in apps/web first.");
+            var files = new PhysicalFileProvider(path);
+            app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = files,
+                ServeUnknownFileTypes = true,
+                OnPrepareResponse = context =>
+                    context.Context.Response.Headers.CacheControl = "no-cache"
+            });
+        }
 
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
             .ExcludeFromDescription();
@@ -133,6 +191,9 @@ public static class ApiHost
                 }
             })
             .ExcludeFromDescription();
+        if (app.Configuration.GetValue<bool>("Web:OpenBrowser"))
+            app.Lifetime.ApplicationStarted.Register(() => Process.Start(
+                new ProcessStartInfo(app.Urls.First()) { UseShellExecute = true }));
         return app;
     }
 }
