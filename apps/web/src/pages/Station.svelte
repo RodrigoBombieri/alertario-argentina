@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
+  import Trend from '../components/Trend.svelte';
+  import Comparison from '../components/Comparison.svelte';
   import Badge from '../components/Badge.svelte';
   import ForecastPanel from '../components/Forecast.svelte';
   import Emergency from '../components/Emergency.svelte';
@@ -10,7 +13,7 @@
   import Share from '../components/Share.svelte';
   import Waves from '../components/Waves.svelte';
   import { getForecast, getHistory, type Forecast, type History } from '../lib/api';
-  import { meters, moment, stateLine, summary, trend } from '../lib/format';
+  import { meters, moment, stateLine, summary } from '../lib/format';
   import { heading } from '../lib/focus';
   import { homeHref } from '../lib/links';
   import { app, toggleFavorite } from '../lib/store.svelte';
@@ -59,21 +62,22 @@
 </script>
 
 <div class="stack">
-  <a class="textlink back" href={homeHref}>← Todas las estaciones</a>
+  <a class="textlink back" href={homeHref}><Icon name="back" /> Todas las estaciones</a>
   {#if station}
     <section class="hero">
       <Waves />
       <div class="title">
         <h1 {@attach heading}>{station.name}</h1>
         <button class="star" aria-pressed={favorite} aria-label={favorite ? 'Quitar de favoritos' : 'Guardar en favoritos'} onclick={() => toggleFavorite(station.stationId)}>
-          {favorite ? '★' : '☆'}
+          <Icon name="star" />
         </button>
       </div>
-      <p class="small">Río {station.river.replace(/^Río /, '')}{station.reach ? ` · tramo ${station.reach}` : ''} · {station.province}</p>
+      <p class="small with-icon"><Icon name="pin" /> Río {station.river.replace(/^Río /, '')}{station.reach ? ` · tramo ${station.reach}` : ''} · {station.province}</p>
       <p class="big">{meters(station.value)}</p>
-      <p class="trend">{trend(station).text}</p>
+      <p class="trend"><Trend {station} /></p>
       <p><Badge state={station.state} text={stateLine(station)} /></p>
-      <p class="small">Medido el {moment(station.observedAt)} (hora argentina)<br />Fuente: {station.source}. No es un aviso oficial.</p>
+      <p class="small with-icon"><Icon name="clock" /> Medido el {moment(station.observedAt)} (hora argentina)</p>
+      <p class="small with-icon"><Icon name="source" /> Fuente: {station.source}. No es un aviso oficial.</p>
     </section>
 
     <p class="sentence">{summary(station)}</p>
@@ -87,7 +91,7 @@
 
       <section class="panel">
         <div class="head">
-          <h2>Evolución del nivel</h2>
+          <h2><Icon name="chart" /> Evolución del nivel</h2>
           <div role="group" aria-label="Período" class="ranges">
             {#each [[2, '48 h'], [7, '7 días'], [30, '30 días']] as [value, label]}
               <button class="btn" aria-pressed={days === value} onclick={() => (days = value as number)}>{label}</button>
@@ -108,10 +112,10 @@
         </div>
         {#if points?.length}
           <details class="table">
-            <summary>Lecturas en tabla</summary>
+            <summary><Icon name="table" /> Lecturas en tabla</summary>
             <div class="scroll">
               <table>
-                <thead><tr><th>Fecha y hora</th><th>Altura</th></tr></thead>
+                <thead><tr><th><Icon name="clock" /> Fecha y hora</th><th><Icon name="ruler" /> Altura</th></tr></thead>
                 <tbody>
                   {#each points.slice(-200).reverse() as point}
                     <tr><td>{moment(point.observedAt)}</td><td>{meters(point.value)}</td></tr>
@@ -126,13 +130,14 @@
 
     <Share {station} />
 
+    {#if station.state !== 'outdated'}<Comparison {station} />{/if}
     <RiverProfile {station} />
     <Records {station} />
     <Rain id={station.stationId} />
 
     {#if station.secondary}
       <details class="panel">
-        <summary><h2>Otra fuente</h2></summary>
+        <summary><h2><Icon name="source" /> Otra fuente</h2></summary>
         <p class="muted">{station.secondary.name}. Lectura diaria tal como se publica; puede tener errores de carga. No se usa en el ranking.</p>
         <div class="scroll">
           <table>
@@ -144,7 +149,7 @@
             </tbody>
           </table>
         </div>
-        <a class="textlink" href={station.secondary.url} target="_blank" rel="noreferrer">Ver en el sitio original ↗</a>
+        <a class="textlink" href={station.secondary.url} target="_blank" rel="noreferrer">Ver en el sitio original <Icon name="external" /></a>
       </details>
     {/if}
   {:else if app.overview}
@@ -158,10 +163,13 @@
 </div>
 
 <style>
-  .back { justify-self: start; margin: -8px 0 -12px; }
-  .hero { display: grid; gap: 4px; }
+  .back { gap: 6px; justify-self: start; margin: -8px 0 -12px; }
+  .hero { display: grid; gap: 4px; justify-items: start; }
+  .title { width: 100%; }
   .title { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
-  .star { flex: none; width: 44px; height: 44px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: 50%; background: transparent; color: #fff; font-size: 1.4rem; line-height: 1; }
+  .star[aria-pressed='true'] :global(.i) { fill: currentColor; }
+  .star :global(.i) { width: 22px; height: 22px; }
+  .star { display: grid; place-items: center; padding: 0; flex: none; width: 44px; height: 44px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: 50%; background: transparent; color: #fff; font-size: 1.4rem; line-height: 1; }
   .big { font-size: clamp(3.4rem, 16vw, 5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; }
   .trend { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
   .hero .small { margin-top: 4px; }

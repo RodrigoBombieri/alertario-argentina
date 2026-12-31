@@ -15,8 +15,11 @@ public sealed record ForecastPoint(DateTimeOffset At, decimal Value, decimal? Lo
 public sealed record ForecastRun(
     DateTimeOffset IssuedAt, IReadOnlyDictionary<int, IReadOnlyList<ForecastPoint>> Series);
 
-// Slower data asked for one screen at a time: past floods of a station, recent rain
-// and the official forecast.
+// Mean level of one day.
+public sealed record DailyLevel(DateOnly Date, decimal Value);
+
+// Slower data asked for one screen at a time: past floods of a station, recent rain,
+// the official forecast and the long daily record.
 public sealed class InaContextSource(HttpClient client, TimeProvider clock) : IDisposable
 {
     private const string Base = "https://alerta.ina.gob.ar/a5/obs/puntual/";
@@ -58,6 +61,47 @@ public sealed class InaContextSource(HttpClient client, TimeProvider clock) : ID
             gate.Release();
         }
     }
+
+    private readonly SemaphoreSlim dailyGate = new(1, 1);
+    private readonly ConcurrentDictionary<int, (DateTimeOffset Until, IReadOnlyList<DailyLevel> Value)> daily = new();
+
+    // INA keeps a series of daily means (variable 39) per gauge, some going back to 1884.
+    public async Task<IReadOnlyList<DailyLevel>> GetDailyAsync(int stationId, CancellationToken cancellationToken)
+    {
+        if (daily.TryGetValue(stationId, out var cached) && clock.GetUtcNow() < cached.Until)
+            return cached.Value;
+        await dailyGate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = clock.GetUtcNow();
+            if (daily.TryGetValue(stationId, out cached) && now < cached.Until) return cached.Value;
+            var seriesJson = await GetAsync($"series?var_id=39&proc_id=1&estacion_id={stationId}",
+                cancellationToken);
+            using var series = JsonDocument.Parse(seriesJson);
+            IReadOnlyList<DailyLevel> value = [];
+            var first = Rows(series).EnumerateArray().FirstOrDefault();
+            if (first.ValueKind == JsonValueKind.Object)
+            {
+                var json = await GetAsync(
+                    $"observaciones?tipo=puntual&series_id={first.GetProperty("id").GetInt32()}&timestart=1880-01-01&timeend={Stamp(now)}",
+                    cancellationToken);
+                value = ParseDaily(json, now);
+            }
+            daily[stationId] = (now.AddDays(1), value);
+            return value;
+        }
+        finally
+        {
+            dailyGate.Release();
+        }
+    }
+
+    // Days start at midnight in Argentina (UTC-3).
+    internal static IReadOnlyList<DailyLevel> ParseDaily(string json, DateTimeOffset now) =>
+        ParseReadings(json, now)
+            .Select(point => new DailyLevel(
+                DateOnly.FromDateTime(point.Key.UtcDateTime.AddHours(-3)), point.Value))
+            .ToArray();
 
     // Each date has a middle value ("medio") and, after the date of issue, the range INA
     // publishes with it. Nothing is filled in between the dates.
@@ -140,6 +184,20 @@ public sealed class InaContextSource(HttpClient client, TimeProvider clock) : ID
     // The highest reading of each year. A lone jump of over 1.5 m is taken as a typing error.
     internal static StationRecords? ParseRecords(string json, DateTimeOffset now)
     {
+        var points = ParseReadings(json, now);
+        if (points.Length == 0) return null;
+        var peaks = points
+            .GroupBy(point => point.Key.Year)
+            .Select(year => year.MaxBy(point => point.Value))
+            .Select(point => new FloodPeak(point.Key.Year, point.Value, point.Key))
+            .OrderByDescending(peak => peak.Value)
+            .ToArray();
+        return new StationRecords(points[0].Key, peaks);
+    }
+
+    // Readings in date order, without the lone jumps of over 1.5 m that are typing errors.
+    private static KeyValuePair<DateTimeOffset, decimal>[] ParseReadings(string json, DateTimeOffset now)
+    {
         using var document = JsonDocument.Parse(json);
         var readings = new SortedDictionary<DateTimeOffset, decimal>();
         foreach (var row in Rows(document).EnumerateArray())
@@ -149,21 +207,15 @@ public sealed class InaContextSource(HttpClient client, TimeProvider clock) : ID
             var at = row.GetProperty("timestart").GetDateTimeOffset();
             if (at <= now) readings[at] = Math.Round(value, 2);
         }
-        if (readings.Count == 0) return null;
         var points = readings.ToArray();
-        var peaks = points.Where((point, index) =>
+        return points.Where((point, index) =>
             {
                 if (index == 0 || index == points.Length - 1) return true;
                 var before = point.Value - points[index - 1].Value;
                 var after = point.Value - points[index + 1].Value;
                 return !(Math.Abs(before) > 1.5m && Math.Abs(after) > 1.5m && before * after > 0);
             })
-            .GroupBy(point => point.Key.Year)
-            .Select(year => year.MaxBy(point => point.Value))
-            .Select(point => new FloodPeak(point.Key.Year, point.Value, point.Key))
-            .OrderByDescending(peak => peak.Value)
             .ToArray();
-        return new StationRecords(points[0].Key, peaks);
     }
 
     private static Dictionary<int, (string Name, double Latitude, double Longitude)> ParseGauges(

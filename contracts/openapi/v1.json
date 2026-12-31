@@ -760,6 +760,46 @@
         }
       }
     },
+    "/v1/stations/{id}/comparison": {
+      "get": {
+        "tags": [
+          "AlertaRio.Api"
+        ],
+        "operationId": "GetHistoryComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/places": {
       "get": {
         "tags": [
@@ -906,6 +946,81 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ComparisonDto": {
+        "required": [
+          "since",
+          "years",
+          "below",
+          "max",
+          "min",
+          "date",
+          "sameDay"
+        ],
+        "type": "object",
+        "properties": {
+          "since": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "years": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "below": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "max": {
+            "$ref": "#/components/schemas/DailyLevel"
+          },
+          "min": {
+            "$ref": "#/components/schemas/DailyLevel"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "sameDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SameDayDto"
+            }
+          }
+        }
+      },
+      "DailyLevel": {
+        "required": [
+          "date",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -1762,6 +1877,32 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "SameDayDto": {
+        "required": [
+          "year",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },

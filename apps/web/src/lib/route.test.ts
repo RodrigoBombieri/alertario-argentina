@@ -7,6 +7,7 @@ describe('parseRoute', () => {
   it('reads the real addresses', () => {
     expect(parseRoute('/', '')).toEqual({ page: 'home' });
     expect(parseRoute('/mapa', '')).toEqual({ page: 'map' });
+    expect(parseRoute('/panorama', '')).toEqual({ page: 'panorama' });
     expect(parseRoute('/rio/uruguay/colon', '')).toEqual({ page: 'station', path: '/rio/uruguay/colon' });
     expect(parseRoute('/privacidad', '')).toEqual({ page: 'info', slug: 'privacidad' });
     expect(parseRoute('/nada', '')).toEqual({ page: 'notfound' });
@@ -37,5 +38,6 @@ describe('pageTitle', () => {
     expect(pageTitle({ page: 'station' }, { name: 'Olivos', river: 'Río de la Plata' })).toBe('Altura del Río de la Plata en Olivos hoy | AlertaRío');
     expect(pageTitle({ page: 'home' })).toBe('Altura de los ríos hoy | AlertaRío');
     expect(pageTitle({ page: 'map' })).toBe('Mapa de estaciones | AlertaRío');
+    expect(pageTitle({ page: 'panorama' })).toBe('Panorama de los ríos | AlertaRío');
   });
 });

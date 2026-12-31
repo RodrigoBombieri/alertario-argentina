@@ -1,10 +1,13 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
+  import Trend from '../components/Trend.svelte';
+  import { arrowIcon, iconElement, stateIcon, type IconName } from '../lib/icons';
   import L from 'leaflet';
   import 'leaflet/dist/leaflet.css';
   import { onMount } from 'svelte';
   import Badge from '../components/Badge.svelte';
   import type { State, Station } from '../lib/api';
-  import { arrow, day, group, groupLabel, matches, meters, moment, severity, stateLabel, stateLine, trend, type Group } from '../lib/format';
+  import { day, group, groupLabel, matches, meters, moment, severity, stateLabel, stateLine, trend, type Group } from '../lib/format';
   import { heading } from '../lib/focus';
   import { stationHref } from '../lib/links';
   import { labelled } from '../lib/map';
@@ -51,11 +54,11 @@
     return marker;
   }
 
-  function icon(className: string, color: string, text: string, size: [number, number]) {
+  function icon(className: string, color: string, first: IconName, text: string, last: IconName | null, size: [number, number]) {
     const pin = document.createElement('span');
     pin.className = className;
     pin.style.setProperty('--pin', color);
-    pin.textContent = text;
+    pin.append(iconElement(first), ...(text ? [text] : []), ...(last ? [iconElement(last)] : []));
     return L.divIcon({ html: pin, className: 'pin-box', iconSize: size });
   }
 
@@ -78,13 +81,15 @@
     for (const [i, station] of sorted.entries()) {
       const label = room[i] || zoom >= detailZoom;
       const old = station.state === 'outdated';
-      const symbol = stateLabel[station.state].icon;
+      const shape = stateIcon[station.state];
+      const { direction } = trend(station);
       const name = `${station.name}, río ${station.river}: ${meters(station.value)}, ${trend(station).text}, ${stateLabel[station.state].text}`;
       const marker = L.marker([station.latitude, station.longitude], {
         icon: label
           ? icon(old ? 'map-pin map-old' : 'map-pin', colors[station.state],
-              `${symbol} ${meters(station.value)} ${old ? `· ${day(station.observedAt)}` : arrow[trend(station).direction]}`, [old ? 130 : 96, 44])
-          : icon(old ? 'map-dot map-old' : 'map-dot', colors[station.state], symbol, [28, 28]),
+              shape, `${meters(station.value)}${old ? ` · ${day(station.observedAt)}` : ''}`,
+              old || direction === 'unknown' ? null : arrowIcon[direction], [old ? 140 : 104, 44])
+          : icon(old ? 'map-dot map-old' : 'map-dot', colors[station.state], shape, '', null, [28, 28]),
         title: name,
         zIndexOffset: (sorted.length - i) * 1000,
       });
@@ -104,13 +109,13 @@
 </script>
 
 <div class="stack">
-  <h1 {@attach heading}>Mapa de estaciones</h1>
+  <h1 {@attach heading}><Icon name="map" /> Mapa de estaciones</h1>
   <form class="search" role="search" onsubmit={(event) => { event.preventDefault(); if (found[0]) goTo(found[0]); }}>
     <input class="field" type="search" aria-label="Buscar en el mapa" placeholder="Buscar ciudad o río" autocomplete="off" bind:value={query} />
     {#if query.trim()}
       <ul class="panel results">
         {#each found as station (station.stationId)}
-          <li><button type="button" onclick={() => goTo(station)}>{station.name} <span class="muted">· {station.river}</span></button></li>
+          <li><button type="button" onclick={() => goTo(station)}><Icon name="pin" /> {station.name} <span class="muted">· {station.river}</span></button></li>
         {:else}
           <li class="muted">No encontramos esa estación.</li>
         {/each}
@@ -120,7 +125,7 @@
   <div class="filters" role="group" aria-label="Estados que se muestran">
     {#each groups as name}
       <button class="btn" aria-pressed={!hidden.includes(name)} onclick={() => toggle(name)}>
-        <span aria-hidden="true">{groupLabel[name].icon}</span> {groupLabel[name].text}
+        <Icon name={name === 'other' ? 'outdated' : stateIcon[name]} /> {groupLabel[name].text}
       </button>
     {/each}
   </div>
@@ -132,23 +137,23 @@
     <div bind:this={element}></div>
     {#if selected}
       <section class="card panel" aria-label="Estación {selected.name}" tabindex="-1" {@attach (node: HTMLElement) => node.focus()}>
-        <button class="close btn" aria-label="Cerrar" onclick={() => (selectedId = null)}>✕</button>
-        <h2>{selected.name}</h2>
-        <p class="muted">Río {selected.river}</p>
-        <p><strong class="value">{meters(selected.value)}</strong> {trend(selected).text}</p>
+        <button class="close btn" aria-label="Cerrar" onclick={() => (selectedId = null)}><Icon name="close" /></button>
+        <h2><Icon name="pin" /> {selected.name}</h2>
+        <p class="muted with-icon"><Icon name="river" /> Río {selected.river}</p>
+        <p><strong class="value">{meters(selected.value)}</strong> <Trend station={selected} /></p>
         <p><Badge state={selected.state} text={stateLine(selected)} /></p>
-        <p class="muted">Medido el {moment(selected.observedAt)}. {selected.source}. No es un aviso oficial.</p>
-        <a class="btn primary" href={stationHref(selected)}>Ver detalle</a>
+        <p class="muted"><Icon name="clock" /> Medido el {moment(selected.observedAt)}. {selected.source}. No es un aviso oficial.</p>
+        <a class="btn primary" href={stationHref(selected)}>Ver detalle <Icon name="next" /></a>
       </section>
     {/if}
   </div>
   <details class="panel">
-    <summary><h2>Leyenda</h2></summary>
+    <summary><h2><Icon name="info" /> Leyenda</h2></summary>
     <ul>
       {#each Object.entries(stateLabel) as [state, label]}
-        <li><span style:color={colors[state as State]} class="key" aria-hidden="true">{label.icon}</span> {label.text}</li>
+        <li class="with-icon"><span style:color={colors[state as State]} class="key"><Icon name={stateIcon[state as State]} /></span> {label.text}</li>
       {/each}
-      <li>↑ sube · ↓ baja · = estable (en 24 h)</li>
+      <li class="with-icon"><Icon name="arrowUp" /> sube <Icon name="arrowDown" /> baja <Icon name="equal" /> estable (en 24 h)</li>
       <li>Borde punteado: sin datos recientes, con la fecha de la última medición.</li>
       <li>Un punto es una estación sin lugar para la altura: tocalo o acercá el mapa.</li>
     </ul>
@@ -165,7 +170,7 @@
   .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
   .filters button { flex-direction: column; gap: 0; padding: 4px 2px; border-radius: 14px; font-size: 0.875rem; line-height: 1.2; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  .key { display: inline-block; width: 1.2em; }
+  .key { display: inline-flex; }
   .map { position: relative; padding: 6px; }
   .map > div { height: max(360px, calc(100dvh - 275px - var(--navbar))); border-radius: 15px; color: #0f2f3a; isolation: isolate; }
   .card { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 440px; margin-inline: auto; display: grid; gap: 4px; z-index: 1; }
@@ -173,7 +178,7 @@
   .card h2 { padding-right: 48px; }
   .value { font-size: 1.8rem; margin-right: 8px; }
   :global(.pin-box) { background: none; border: 0; display: grid; place-items: center; }
-  :global(.map-pin) { background: var(--pin); color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 3px 8px; font: 700 0.875rem/1.3 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+  :global(.map-pin) { display: inline-flex; align-items: center; gap: 4px; background: var(--pin); color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 3px 8px; font: 700 0.875rem/1.3 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
   :global(.map-old) { border-style: dashed; }
   :global(.map-dot) { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pin); color: #fff; border: 2px solid #fff; font: 700 0.625rem/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 </style>

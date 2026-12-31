@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axis, recordHeadline, segments, staleNotice, stateLine, summary, trend, forecastExpired, matches } from './format';
+import { axis, recordHeadline, segments, staleNotice, stateLine, summary, trend, forecastExpired, matches, seasonHeadline } from './format';
 
 describe('matches', () => {
   it('searches name, river and province without accents', () => {
@@ -7,6 +7,13 @@ describe('matches', () => {
     expect(matches(station, 'concepcion')).toBe(true);
     expect(matches(station, ' entre rios ')).toBe(true);
     expect(matches(station, 'paraná')).toBe(false);
+  });
+});
+
+describe('seasonHeadline', () => {
+  it('counts the years it beats, and says so when there are too few', () => {
+    expect(seasonHeadline(137, 142)).toBe('Hoy está más alto que en 137 de 142 años para esta época.');
+    expect(seasonHeadline(3, 7)).toBe('Hay 7 años de datos: son pocos para comparar.');
   });
 });
 

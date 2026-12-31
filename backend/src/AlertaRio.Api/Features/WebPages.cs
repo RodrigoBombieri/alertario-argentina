@@ -66,6 +66,10 @@ internal static partial class WebPages
             "Mapa de las estaciones hidrométricas con su altura, tendencia y estado.", "/mapa",
             "<h1>Mapa de estaciones</h1><p>El mapa necesita JavaScript. <a href=\"/\">Ver la lista de estaciones</a></p>" + Links())));
 
+        Get("/panorama", (HttpContext context) => Render(context, new Page($"Panorama de los ríos | {Site}",
+            "Qué cambió en las últimas 24 horas y cómo está cada río, de aguas arriba a aguas abajo.", "/panorama",
+            "<h1>Panorama de los ríos</h1><p>Necesita JavaScript. <a href=\"/\">Ver la lista de estaciones</a></p>" + Links())));
+
         Get("/favoritos", (HttpContext context) => Render(context, new Page($"Favoritos | {Site}",
             "Tus estaciones guardadas en este navegador.", "/favoritos",
             "<h1>Tus estaciones favoritas</h1><p>Los favoritos se guardan en el navegador y necesitan JavaScript.</p>" + Links())));
@@ -104,7 +108,7 @@ internal static partial class WebPages
         Get("/sitemap.xml", async (HttpContext context, IServiceProvider services, TimeProvider clock) =>
         {
             var overview = await Overview(services, clock, context.RequestAborted);
-            var paths = new[] { "/", "/mapa", "/como-leer-los-datos", "/fuentes", "/privacidad" }
+            var paths = new[] { "/", "/panorama", "/mapa", "/como-leer-los-datos", "/fuentes", "/privacidad" }
                 .Concat((overview?.Stations.Select(item => item.Path) ?? StationPaths.Known.Values)
                     .Order(StringComparer.Ordinal));
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n" +

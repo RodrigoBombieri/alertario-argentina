@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import type { Station } from '../lib/api';
   import { meters, moment, stateLine } from '../lib/format';
 
@@ -40,11 +41,11 @@
 </script>
 
 <div>
-  <button class="btn primary" aria-expanded={open} onclick={share}>↗ Compartir</button>
+  <button class="btn primary" aria-expanded={open} onclick={share}><Icon name="share" /> Compartir</button>
   {#if open}
     <span class="options">
-      <a class="btn" href="https://wa.me/?text={encodeURIComponent(text)}" target="_blank" rel="noreferrer">WhatsApp</a>
-      <button class="btn" onclick={copy}>Copiar</button>
+      <a class="btn" href="https://wa.me/?text={encodeURIComponent(text)}" target="_blank" rel="noreferrer"><Icon name="chat" /> WhatsApp</a>
+      <button class="btn" onclick={copy}><Icon name="copy" /> Copiar</button>
       <span role="status">{status}</span>
     </span>
   {/if}

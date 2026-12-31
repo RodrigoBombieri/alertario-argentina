@@ -283,6 +283,27 @@ internal static class PublicDataEndpoints
         .Produces<ForecastDto>()
         .ProducesProblem(503);
 
+        api.MapGet("/stations/{id}/comparison", async (string id, HttpContext context,
+            TimeProvider clock, CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaLiveSource>();
+            var history = context.RequestServices.GetService<InaContextSource>();
+            if (source is null || history is null) return Unconfigured(context);
+            // Only verified river gauges, and only with a current measurement to compare.
+            var station = (await source.GetAsync(cancellationToken)).Stations
+                .FirstOrDefault(item => item.Id == id && RankedStations.Ids.Contains(id));
+            if (station is null) return Results.NotFound();
+            var latest = station.Readings[^1];
+            if (clock.GetUtcNow() - latest.ObservedAt > InaLiveSource.OutdatedAfter) return Results.NotFound();
+            var comparison = HistoryComparison.Build(
+                await history.GetDailyAsync(station.ExternalId, cancellationToken),
+                DateOnly.FromDateTime(latest.ObservedAt.UtcDateTime.AddHours(-3)), latest.Value);
+            return comparison is null ? Results.NotFound() : Results.Ok(comparison);
+        })
+        .WithName("GetHistoryComparison")
+        .Produces<ComparisonDto>()
+        .ProducesProblem(503);
+
         api.MapGet("/places", async (string? query, HttpContext context, TimeProvider clock,
             CancellationToken cancellationToken) =>
         {

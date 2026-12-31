@@ -1,13 +1,14 @@
 <script lang="ts">
-  import Changes from '../components/Changes.svelte';
-  import Rivers from '../components/Rivers.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Trend from '../components/Trend.svelte';
+  import { stateIcon } from '../lib/icons';
   import PlaceSuggestions from '../components/PlaceSuggestions.svelte';
   import RowSkeleton from '../components/RowSkeleton.svelte';
   import StationRow from '../components/StationRow.svelte';
   import Waves from '../components/Waves.svelte';
-  import { day, group, groupLabel, matches, meters, moment, severity, signed, trend, type Group } from '../lib/format';
+  import { day, group, groupLabel, matches, meters, moment, severity, signed, type Group } from '../lib/format';
   import { heading } from '../lib/focus';
-  import { stationHref } from '../lib/links';
+  import { panoramaHref, stationHref } from '../lib/links';
   import { app, refresh } from '../lib/store.svelte';
 
   const orders: Record<string, string> = {
@@ -54,12 +55,6 @@
     if (filters.group) toList();
   }
 
-  function pickRiver(name: string) {
-    Object.assign(filters, { query: '', group: '', river: name });
-    shown = 12;
-    toList();
-  }
-
   function clear() {
     Object.assign(filters, { query: '', river: '', group: '' });
     shown = 12;
@@ -71,11 +66,12 @@
     <Waves />
     <form role="search" onsubmit={(event) => { event.preventDefault(); toList(); }}>
       <h1 {@attach heading}><label for="buscar">¿Qué río o ciudad querés ver?</label></h1>
-      <input id="buscar" type="search" placeholder="Ej.: Colón, Gualeguay, Santa Fe" autocomplete="off" bind:value={filters.query} oninput={() => (shown = 12)} />
+      <span class="search"><Icon name="search" />
+      <input id="buscar" type="search" placeholder="Ej.: Colón, Gualeguay, Santa Fe" autocomplete="off" bind:value={filters.query} oninput={() => (shown = 12)} /></span>
     </form>
     <p class="small">
-      Datos sin validar. No es un aviso oficial.
-      {#if app.overview}<br />Consultados el {moment(app.overview.fetchedAt)}.{/if}
+      <Icon name="info" /> Datos sin validar. No es un aviso oficial.
+      {#if app.overview}<br /><Icon name="clock" /> Consultados el {moment(app.overview.fetchedAt)}.{/if}
     </p>
   </section>
 
@@ -84,16 +80,17 @@
       {#each tiles as tile}
         <button class="panel tile" style:--state={groupLabel[tile].color} aria-pressed={filters.group === tile} onclick={() => select(tile)}>
           <strong>{app.overview ? count(tile) : '—'}</strong>
-          <span><span class="icon" aria-hidden="true">{groupLabel[tile].icon}</span> {groupLabel[tile].text}</span>
+          <span><span class="icon"><Icon name={tile === 'other' ? 'outdated' : stateIcon[tile]} /></span> {groupLabel[tile].text}</span>
         </button>
       {/each}
     </div>
     {#if app.overview}
       <p class="now">Ahora hay <strong>{count('evacuation')}</strong> estaciones sobre evacuación y <strong>{count('alert')}</strong> sobre alerta.</p>
+      <p class="more-link"><a class="textlink" href={panoramaHref}><Icon name="panorama" /> Ver el panorama <Icon name="next" /></a></p>
     {/if}
     <div class="other">
       <button class="link" aria-pressed={filters.group === 'other'} onclick={() => select('other')}>
-        ○ Otras: {app.overview ? count('other') : '—'} <span class="muted">(aguas bajas, sin nivel o sin datos)</span>
+        <Icon name="outdated" /><span>Otras: {app.overview ? count('other') : '—'} <span class="muted">(aguas bajas, sin nivel o sin datos)</span></span>
       </button>
     </div>
   </section>
@@ -102,22 +99,17 @@
     <div class="stack">
       {#if favorites.length && !filtering}
         <section class="panel">
-          <h2>Tus favoritos</h2>
+          <h2><Icon name="star" /> Tus favoritos</h2>
           <ul class="list">
             {#each favorites as station (station.stationId)}<li><StationRow {station} /></li>{/each}
           </ul>
         </section>
       {/if}
 
-      {#if app.overview && !filtering}
-        <Changes {stations} />
-        <Rivers {stations} pick={pickRiver} />
-      {/if}
-
       <section class="panel" id="estaciones">
         <div class="head">
-          <h2>Estaciones</h2>
-          <button class="btn toggle" aria-expanded={panel} onclick={() => (panel = !panel)}>Filtrar</button>
+          <h2><Icon name="list" /> Estaciones</h2>
+          <button class="btn toggle" aria-expanded={panel} onclick={() => (panel = !panel)}><Icon name="filter" /> Filtrar</button>
         </div>
         <div class={["filters", { open: panel }]}>
           <select class="field" aria-label="Río" bind:value={filters.river} onchange={() => (shown = 12)}>
@@ -149,7 +141,7 @@
             {#if !filters.river && !filters.group}<PlaceSuggestions query={filters.query} />{/if}
           {/if}
           {#if filtered.length > shown}
-            <button class="btn primary more" onclick={() => (shown += 20)}>Ver más ({filtered.length - shown})</button>
+            <button class="btn primary more" onclick={() => (shown += 20)}><Icon name="down" /> Ver más ({filtered.length - shown})</button>
           {/if}
         {:else if app.failed}
           <p class="empty">Alturas no disponibles. <button class="link" onclick={refresh}>Reintentar</button></p>
@@ -160,7 +152,7 @@
     </div>
 
     <section class="panel">
-      <h2>Crecidas de la semana</h2>
+      <h2><Icon name="trophy" /> Crecidas de la semana</h2>
       {#if app.ranking}
         <p class="muted">Del {day(app.ranking.from)} al {day(app.ranking.to)}. Mayor subida del nivel diario (cálculo propio).</p>
       {/if}
@@ -178,8 +170,8 @@
                 <span class="place">{index + 1}</span>
                 <span class="who">
                   <strong>{item.stationName}</strong>
-                  <span class="muted">{item.riverName} · máximo {meters(item.peakValue)} el {day(item.peakAt)}</span>
-                  <span class="muted">{now ? trend(now).text : 'Tendencia no disponible'}</span>
+                  <span class="muted"><Icon name="river" /> {item.riverName} · máximo {meters(item.peakValue)} el {day(item.peakAt)}</span>
+                  <span class="muted">{#if now}<Trend station={now} />{:else}Tendencia no disponible{/if}</span>
                 </span>
                 <strong>{signed(item.rise)}</strong>
               </a>
@@ -190,7 +182,7 @@
         </ol>
         {#if items.length > 3}
           <button class="btn more" aria-expanded={allRises} onclick={() => (allRises = !allRises)}>
-            {allRises ? 'Ver menos' : `Ver las ${items.length}`}
+            <Icon name={allRises ? 'up' : 'down'} /> {allRises ? 'Ver menos' : `Ver las ${items.length}`}
           </button>
         {/if}
       {:else if !app.rankingFailed}
@@ -212,8 +204,18 @@
   .icon { color: var(--state); }
   .tile[aria-pressed='true'] { background: color-mix(in srgb, var(--state) 12%, var(--surface)); border-color: var(--state); }
   .now { text-align: center; margin-top: 8px; }
+  .more-link { display: flex; justify-content: center; text-align: center; }
+  .more-link a { gap: 6px; }
+  .search { position: relative; display: block; }
+  .search :global(.i) { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; color: #54707b; z-index: 1; pointer-events: none; }
+  .search input { padding-left: 48px; }
+  /* Very narrow phones: every tile stacks its icon, so the three look the same. */
+  @media (max-width: 359px) {
+    .tile > span { display: grid; justify-items: center; }
+  }
   .other { display: flex; justify-content: center; }
-  .link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; min-height: 44px; }
+  .link :global(.i) { margin-right: 6px; }
+  .link { display: inline-block; border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; min-height: 44px; }
   .link[aria-pressed='true'] { font-weight: 800; }
   .columns { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
   #estaciones { scroll-margin-top: 12px; }

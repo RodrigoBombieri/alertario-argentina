@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import type { Station } from '../lib/api';
   import { meters, stateColor } from '../lib/format';
   import { scale, spread } from '../lib/map';
@@ -24,7 +25,7 @@
 </script>
 
 <section class="panel">
-  <h2>Cuánto falta</h2>
+  <h2><Icon name="ruler" /> Cuánto falta</h2>
   <div class="ruler" style:height="{height}px" role="img"
     aria-label="Hoy {meters(station.value)}. {marks.map((m) => `${m.name}: ${meters(m.level)}`).join('. ')}">
     <span class="now" style:top="{y(station.value)}px">Hoy<br /><strong>{meters(station.value)}</strong></span>

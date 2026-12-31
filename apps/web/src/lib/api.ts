@@ -105,6 +105,17 @@ export interface Forecast {
 }
 
 export const getForecast = (id: string) => get<Forecast>(`/v1/stations/${encodeURIComponent(id)}/forecast`);
+export interface Comparison {
+  since: number;
+  years: number;
+  below: number;
+  max: { date: string; value: number };
+  min: { date: string; value: number };
+  date: string;
+  sameDay: { year: number; value: number | null }[];
+}
+
+export const getComparison = (id: string) => get<Comparison>(`/v1/stations/${encodeURIComponent(id)}/comparison`);
 export const getRanking = () => get<Ranking>('/v1/rankings/rises?limit=10');
 
 export interface History {

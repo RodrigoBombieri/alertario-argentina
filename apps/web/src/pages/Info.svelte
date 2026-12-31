@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { heading } from '../lib/focus';
   import { infoPages, type InfoSlug } from '../lib/route';
 
@@ -13,7 +14,7 @@
 </script>
 
 <article class="panel info">
-  <h1 {@attach heading}>{infoPages[slug]}</h1>
+  <h1 {@attach heading}><Icon name={slug === 'fuentes' ? 'source' : slug === 'privacidad' ? 'lock' : 'book'} /> {infoPages[slug]}</h1>
   {#await content}
     <span class="skeleton" style="height: 200px" aria-label="Cargando"></span>
   {:then html}

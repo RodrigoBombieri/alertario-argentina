@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import RowSkeleton from '../components/RowSkeleton.svelte';
   import StationRow from '../components/StationRow.svelte';
   import Waves from '../components/Waves.svelte';
@@ -14,7 +15,7 @@
 <div class="stack">
   <section class="hero">
     <Waves />
-    <h1 {@attach heading}>Tus estaciones favoritas</h1>
+    <h1 {@attach heading}><Icon name="star" /> Tus estaciones favoritas</h1>
     <p class="small">Guardadas en este navegador, sin cuenta ni GPS.</p>
   </section>
   {#if app.favorites.length && !app.overview && !app.failed}
@@ -28,7 +29,7 @@
   {:else}
     <p class="panel">
       {app.favorites.length ? 'Las alturas de tus favoritos no están disponibles ahora.' : 'Todavía no guardaste estaciones. Entrá a una y tocá la estrella.'}
-      <a class="textlink" href={homeHref}>Buscar una estación</a>
+      <a class="textlink" href={homeHref}><Icon name="search" /> Buscar una estación</a>
     </p>
   {/if}
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { getRecords, type Records, type Station } from '../lib/api';
   import { date, meters, recordHeadline } from '../lib/format';
 
@@ -22,7 +23,7 @@
 </script>
 
 <details class="panel">
-  <summary><h2>Crecidas anteriores</h2></summary>
+  <summary><h2><Icon name="trophy" /> Crecidas anteriores</h2></summary>
   {#if failed}
     <p class="muted">No hay histórico disponible.</p>
   {:else if !records || !record}
@@ -32,7 +33,7 @@
     <ol>
       {#each records.peaks.slice(0, 5) as peak (peak.year)}
         <li>
-          <span>{date(peak.at)}</span>
+          <span class="with-icon"><Icon name="calendar" />{date(peak.at)}</span>
           <span class="track"><span style:width="{Math.max((peak.value / Math.max(record.value, station.value)) * 100, 0)}%"></span></span>
           <strong>{meters(peak.value)}</strong>
         </li>
@@ -50,7 +51,7 @@
 <style>
   .headline { margin: 6px 0; }
   ol { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
-  li { display: grid; grid-template-columns: 90px minmax(0, 1fr) 72px; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+  li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 72px; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
   li strong { text-align: right; }
   .track { height: 10px; border-radius: 8px; background: var(--line); }
   .track span { display: block; height: 100%; border-radius: 8px; background: var(--muted); }

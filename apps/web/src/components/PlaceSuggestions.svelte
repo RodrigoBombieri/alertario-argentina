@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { getPlaces, type Place } from '../lib/api';
   import { stationHref } from '../lib/links';
   import { onRiver } from '../lib/route';
@@ -47,7 +48,7 @@
   {const first = $derived(place.nearest[0])}
   {const rest = $derived(place.nearest.slice(1))}
   <p>
-    {place.name} ({place.province}) no tiene estación. La más cercana es
+    <Icon name="pin" /> {place.name} ({place.province}) no tiene estación. La más cercana es
     <a href={stationHref(first)}>{first.name}</a>, {onRiver(first.river)}, a {first.distanceKm} km.
   </p>
   {#if rest.length}

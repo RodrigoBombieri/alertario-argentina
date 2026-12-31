@@ -94,6 +94,29 @@ public sealed class LiveSafetyTests
         await Assert.ThrowsAsync<HttpRequestException>(() => api.Json("/v1/stations/ina-80/forecast"));
     }
 
+    // Sixteen late Decembers: thirteen at 1 m and the last three at 3 m. Today it reads 2 m.
+    [Fact]
+    public async Task Today_is_compared_with_the_same_season_of_earlier_years()
+    {
+        await using var api = await Api.Start(new FakeIna([new Gauge(29), new Gauge(76)]), new Clock());
+
+        using var history = await api.Json("/v1/stations/ina-29/comparison");
+        var root = history.RootElement;
+
+        Assert.Equal(2010, root.GetProperty("since").GetInt32());
+        Assert.Equal(16, root.GetProperty("years").GetInt32());
+        Assert.Equal(13, root.GetProperty("below").GetInt32());
+        // A lone 9 m between two days at 1 m is a typing error, not a record.
+        Assert.Equal(3m, root.GetProperty("max").GetProperty("value").GetDecimal());
+        var sameDay = root.GetProperty("sameDay").EnumerateArray().ToArray();
+        Assert.Equal(10, sameDay.Length);
+        Assert.Equal(2016, sameDay[0].GetProperty("year").GetInt32());
+        Assert.Equal(JsonValueKind.Null,
+            sameDay.Single(item => item.GetProperty("year").GetInt32() == 2018).GetProperty("value").ValueKind);
+        // Federación's scale is not confirmed, so it is not compared.
+        await Assert.ThrowsAsync<HttpRequestException>(() => api.Json("/v1/stations/ina-76/comparison"));
+    }
+
     private static async Task<JsonDocument> Overview(params Gauge[] gauges)
     {
         await using var api = await Api.Start(new FakeIna(gauges), new Clock());
@@ -123,6 +146,9 @@ public sealed class LiveSafetyTests
             if (Down) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/corridas/last")) return Task.FromResult(Ok(Run));
+            var query = request.RequestUri.Query;
+            if (query.Contains("var_id=39")) return Task.FromResult(Ok("""[{"id":9029}]"""));
+            if (query.Contains("series_id=9029&")) return Task.FromResult(Ok(Daily()));
             // No automatic sensors in these cases.
             var json = request.RequestUri.Query.Contains("estacion_id=") ? "[]"
                 : path.EndsWith("/estaciones") ? List(gauges.Select(gauge => FormattableString.Invariant(
@@ -131,6 +157,17 @@ public sealed class LiveSafetyTests
                     $$$"""{"id":{{{gauge.Id}}},"estacion":{"id":{{{gauge.Id}}}}}"""))
                 : List(gauges.SelectMany(Readings));
             return Task.FromResult(Ok(json));
+        }
+
+        private static string Daily()
+        {
+            var days = Enumerable.Range(2010, 16).Select(year =>
+                (Date: new DateOnly(year, 12, year == 2018 ? 28 : 30), Value: year >= 2023 ? 3m : 1m))
+                .Concat([(Date: new DateOnly(2012, 6, 1), Value: 1m), (Date: new DateOnly(2012, 6, 2), Value: 9m),
+                    (Date: new DateOnly(2012, 6, 3), Value: 1m)])
+                .OrderBy(day => day.Date);
+            return List(days.Select(day => FormattableString.Invariant(
+                $$"""{"timestart":"{{day.Date:yyyy-MM-dd}}T03:00:00Z","valor":{{day.Value}}}""")));
         }
 
         private static HttpResponseMessage Ok(string json) => new(HttpStatusCode.OK)

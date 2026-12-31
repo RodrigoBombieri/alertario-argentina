@@ -114,6 +114,15 @@ export function forecastExpired(issuedAt: string, points: { at: string }[], now:
   return now - Date.parse(issuedAt) > FORECAST_VALID_DAYS * 86_400_000 || points.every((p) => Date.parse(p.at) <= now);
 }
 
+// Fewer years than this say little about what is usual.
+export const MIN_SEASON_YEARS = 10;
+
+/** How many earlier years today's level beats for this time of year. */
+export const seasonHeadline = (below: number, years: number) =>
+  years < MIN_SEASON_YEARS
+    ? `Hay ${years} años de datos: son pocos para comparar.`
+    : `Hoy está más alto que en ${below} de ${years} años para esta época.`;
+
 /** Axis labels: metres with a decimal comma. */
 export const axis = (value: number) => number.format(value);
 

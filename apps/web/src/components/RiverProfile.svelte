@@ -1,6 +1,9 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import Trend from './Trend.svelte';
+  import { stateIcon } from '../lib/icons';
   import type { Station } from '../lib/api';
-  import { meters, stateColor, stateLabel, trend } from '../lib/format';
+  import { meters, stateColor, stateLabel } from '../lib/format';
   import { stationHref } from '../lib/links';
   import { app } from '../lib/store.svelte';
 
@@ -20,14 +23,14 @@
 
 {#if reach.length > 1}
   <details class="panel">
-    <summary><h2>El río aguas arriba y abajo</h2></summary>
+    <summary><h2><Icon name="river" /> El río aguas arriba y abajo</h2></summary>
     <p class="muted">Aguas arriba primero. Cada escala tiene su propio cero: las alturas no se comparan entre sí.</p>
     <ol>
       {#each reach as item (item.stationId)}
         <li style:--state={stateColor[item.state]}>
           <a href={stationHref(item)} aria-current={item.stationId === station.stationId ? 'true' : undefined} title={stateLabel[item.state].text}>
-            <span><span aria-hidden="true" class="icon">{stateLabel[item.state].icon}</span> {item.name}<span class="sr">, {stateLabel[item.state].text}</span></span>
-            <span class="muted">{trend(item).text}</span>
+            <span><span class="icon"><Icon name={stateIcon[item.state]} /></span> {item.name}<span class="sr">, {stateLabel[item.state].text}</span></span>
+            <span class="muted"><Trend station={item} /></span>
             <strong>{meters(item.value)}</strong>
           </a>
         </li>

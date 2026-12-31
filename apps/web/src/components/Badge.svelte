@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { stateIcon } from '../lib/icons';
   import type { State } from '../lib/api';
   import { stateColor, stateLabel } from '../lib/format';
 
@@ -6,12 +8,15 @@
 </script>
 
 <span class="badge" style:--color={stateColor[state]}>
-  <span aria-hidden="true">{stateLabel[state].icon}</span> {text}
+  <Icon name={stateIcon[state]} /><span>{text}</span>
 </span>
 
 <style>
+  .badge > :global(.i) { margin-top: calc((1lh - 1.15em) / 2); }
   .badge {
-    display: inline-block;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
     color: var(--color);
     background: color-mix(in srgb, var(--color) 10%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--color) 45%, var(--surface));

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { getRain, type Rain } from '../lib/api';
   import { day } from '../lib/format';
 
@@ -20,11 +21,11 @@
 
 {#if gauges.length}
   <details class="panel">
-    <summary><h2>Lluvia aguas arriba</h2></summary>
+    <summary><h2><Icon name="rain" /> Lluvia aguas arriba</h2></summary>
     <p>Hasta {amount.format(Math.max(...gauges.map((g) => g.week)))} mm en 7 días.</p>
     <p class="muted">Pluviómetros hasta 150 km al norte. Es contexto: no toda esa lluvia llega a este río.</p>
     <table>
-      <thead><tr><th>Lugar</th><th>Último día</th><th>7 días</th></tr></thead>
+      <thead><tr><th><Icon name="pin" /> Lugar</th><th><Icon name="calendar" /> Último día</th><th><Icon name="rain" /> 7 días</th></tr></thead>
       <tbody>
         {#each gauges as gauge (gauge.name)}
           <tr>

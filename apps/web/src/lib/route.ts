@@ -3,7 +3,7 @@ import type { Station } from './api';
 export type InfoSlug = 'como-leer-los-datos' | 'fuentes' | 'privacidad';
 
 export type Route =
-  | { page: 'home' | 'map' | 'favorites' | 'notfound' }
+  | { page: 'home' | 'panorama' | 'map' | 'favorites' | 'notfound' }
   | { page: 'info'; slug: InfoSlug }
   // Old links name the station by identifier; current ones by address.
   | { page: 'station'; path?: string; id?: string };
@@ -17,6 +17,7 @@ export const infoPages: Record<InfoSlug, string> = {
 export function parseRoute(pathname: string, hash: string): Route {
   const path = hash.startsWith('#/') ? hash.slice(1) : pathname;
   if (path === '/') return { page: 'home' };
+  if (path === '/panorama') return { page: 'panorama' };
   if (path === '/mapa') return { page: 'map' };
   if (path === '/favoritos') return { page: 'favorites' };
   if (path.startsWith('/estacion/')) return { page: 'station', id: path.slice('/estacion/'.length) };
@@ -45,6 +46,7 @@ export const onRiver = (river: string) =>
 export function pageTitle(route: Route, station?: Pick<Station, 'name' | 'river'>): string {
   const title =
     route.page === 'home' ? 'Altura de los ríos hoy'
+    : route.page === 'panorama' ? 'Panorama de los ríos'
     : route.page === 'map' ? 'Mapa de estaciones'
     : route.page === 'favorites' ? 'Favoritos'
     : route.page === 'info' ? infoPages[route.slug]

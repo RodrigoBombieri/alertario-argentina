@@ -57,6 +57,7 @@ public sealed class WebPagesTests
     [Theory]
     [InlineData("/", "Altura de los ríos hoy | AlertaRío")]
     [InlineData("/mapa", "Mapa de estaciones | AlertaRío")]
+    [InlineData("/panorama", "Panorama de los ríos | AlertaRío")]
     [InlineData("/favoritos", "Favoritos | AlertaRío")]
     [InlineData("/fuentes", "Fuentes | AlertaRío")]
     public async Task Each_page_has_its_title(string path, string title)

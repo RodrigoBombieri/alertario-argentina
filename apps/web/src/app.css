@@ -58,6 +58,18 @@ button { cursor: pointer; }
   min-width: 0;
   box-shadow: var(--shadow);
 }
+/* Icons take the size and colour of the text beside them. */
+.i { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.22em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i.solid { fill: currentColor; stroke-width: 1.5; }
+/* In running text the icon stays in the line, so both share the same baseline. */
+.with-icon > .i { margin-right: 0.35em; }
+/* Short labels never leave their icon alone on a line. */
+.nowrap { white-space: nowrap; }
+/* Where text can wrap, the icon goes beside the first line, centred on it. */
+p.with-icon, dt.with-icon, h1:has(> .i), h2:has(> .i), h3:has(> .i) { display: flex; align-items: flex-start; gap: 8px; }
+p.with-icon, dt.with-icon { gap: 6px; }
+p.with-icon > .i, dt.with-icon > .i, h1 > .i, h2 > .i, h3 > .i { margin: calc((1lh - 1.15em) / 2) 0 0; }
+h2 > .i { color: var(--accent); }
 .muted { color: var(--muted); font-size: 0.875rem; }
 .field {
   background: var(--surface);
@@ -104,9 +116,9 @@ h1:focus:not(:focus-visible) { outline: none; }
 
 details.panel > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -6px 0; cursor: pointer; list-style: none; }
 details.panel > summary::-webkit-details-marker { display: none; }
-details.panel > summary::after { content: '▾'; color: var(--muted); }
+details.panel > summary::after { content: ''; width: 8px; height: 8px; margin: 0 6px 4px 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 details.panel[open] > summary { margin-bottom: 8px; }
-details.panel[open] > summary::after { content: '▴'; }
+details.panel[open] > summary::after { margin-bottom: -4px; transform: rotate(225deg); }
 details.panel > summary h2 { font-size: 1.05rem; }
 
 .skeleton { display: block; border-radius: 10px; background: var(--line); animation: pulse 1.4s ease-in-out infinite alternate; }

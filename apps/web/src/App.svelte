@@ -3,8 +3,10 @@
   import { heading, requestFocus } from './lib/focus';
   import { legacyPath, pageTitle, parseRoute } from './lib/route';
   import { moment, staleNotice } from './lib/format';
-  import { favoritesHref, homeHref, mapHref } from './lib/links';
+  import { favoritesHref, homeHref, mapHref, panoramaHref } from './lib/links';
   import { app, refresh } from './lib/store.svelte';
+  import Icon from './components/Icon.svelte';
+  import Panorama from './pages/Panorama.svelte';
   import Favorites from './pages/Favorites.svelte';
   import Home from './pages/Home.svelte';
   import Info from './pages/Info.svelte';
@@ -23,10 +25,11 @@
   });
 
   const pages = [
-    { href: homeHref, page: 'home', text: 'Inicio', icon: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z' },
-    { href: mapHref, page: 'map', text: 'Mapa', icon: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z' },
-    { href: favoritesHref, page: 'favorites', text: 'Favoritos', icon: 'm12 3 2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.9z' },
-  ];
+    { href: homeHref, page: 'home', text: 'Inicio', icon: 'home' },
+    { href: panoramaHref, page: 'panorama', text: 'Panorama', icon: 'panorama' },
+    { href: mapHref, page: 'map', text: 'Mapa', icon: 'map' },
+    { href: favoritesHref, page: 'favorites', text: 'Favoritos', icon: 'star' },
+  ] as const;
 
   onMount(() => {
     refresh();
@@ -83,7 +86,7 @@
     <nav aria-label="Principal">
       {#each pages as page}
         <a href={page.href} aria-current={route.page === page.page ? 'page' : undefined}>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={page.icon} /></svg>
+          <Icon name={page.icon} />
           <span>{page.text}</span>
         </a>
       {/each}
@@ -95,18 +98,19 @@
   {#if app.failed}
     <div class="notice" role="alert">
       <p>
+        <Icon name="warning" />
         {#if app.overview}
           Sin conexión con los datos. Estás viendo la copia del <strong>{moment(app.overview.fetchedAt)}</strong>; el río puede haber cambiado.
         {:else}
           No se pudieron cargar las alturas. Revisá tu conexión y volvé a intentar.
         {/if}
       </p>
-      <button class="btn" onclick={refresh} disabled={app.loading}>Reintentar</button>
+      <button class="btn" onclick={refresh} disabled={app.loading}><Icon name="refresh" /> Reintentar</button>
     </div>
   {/if}
 
   {#if stale}
-    <p class="notice" role="alert"><strong>{stale}</strong></p>
+    <p class="notice" role="alert"><span class="with-icon"><Icon name="clock" /> <strong>{stale}</strong></span></p>
   {/if}
 
   {#if route.page === 'station'}
@@ -119,6 +123,8 @@
     {:catch}
       <p class="panel">No se pudo cargar el mapa. <a class="textlink" href={homeHref}>Ver la lista de estaciones</a></p>
     {/await}
+  {:else if route.page === 'panorama'}
+    <Panorama />
   {:else if route.page === 'favorites'}
     <Favorites />
   {:else if route.page === 'info'}
@@ -137,9 +143,9 @@
   Fuentes: Instituto Nacional del Agua (API A5: Prefectura Naval), <a href="https://snih.hidricosargentina.gob.ar" target="_blank" rel="noreferrer">Red Hidrológica Nacional (SNIH)</a> y Dirección de Hidráulica de Entre Ríos.
   Datos en tiempo real sin validar. No es un aviso oficial ni reemplaza a los organismos de emergencia.
   <nav class="info-links" aria-label="Información">
-    <a href="/como-leer-los-datos">Cómo leer los datos</a>
-    <a href="/fuentes">Fuentes</a>
-    <a href="/privacidad">Privacidad</a>
+    <a href="/como-leer-los-datos"><Icon name="book" /> Cómo leer los datos</a>
+    <a href="/fuentes"><Icon name="source" /> Fuentes</a>
+    <a href="/privacidad"><Icon name="lock" /> Privacidad</a>
   </nav>
 </footer>
 
@@ -150,9 +156,9 @@
   .brand { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
   header nav { display: flex; gap: 4px; }
   .info-links { display: flex; flex-wrap: wrap; column-gap: 16px; }
-  .info-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .info-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
   header nav a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 16px; border-radius: 99px; font-weight: 600; color: var(--muted); }
-  header nav svg { fill: currentColor; display: none; }
+  header nav :global(.i) { width: 20px; height: 20px; }
   header nav a[aria-current='page'] { background: var(--soft); color: var(--ink); }
   main { padding-block: 14px; }
   footer { padding-block: 24px 32px; color: var(--muted); font-size: 0.875rem; }
@@ -162,6 +168,6 @@
   @media (max-width: 699px) {
     header nav { position: fixed; inset: auto 0 0 0; z-index: 20; justify-content: space-around; height: var(--navbar); padding: 6px 8px env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
     header nav a { flex: 1; flex-direction: column; gap: 0; padding: 2px; border-radius: 14px; font-size: 0.875rem; }
-    header nav svg { display: block; }
+    header nav :global(.i) { width: 22px; height: 22px; }
   }
 </style>

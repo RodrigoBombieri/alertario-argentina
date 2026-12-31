@@ -23,3 +23,9 @@ La revisión hidrológica confirma unidad, datum, cadencia, retraso, umbrales y 
 `/a5/sim/calibrados/289/corridas/last?includeProno=true` (`tabprono_central`), ocho puertos del Paraná
 en la misma escala que la medición. El 312 (Paraguay) no se muestra: sus valores no coinciden con los
 gráficos que publica el INA. El rango (`inferior`/`superior`) no declara probabilidad.
+
+## Alturas medias diarias del INA
+
+`/a5/obs/puntual/series?var_id=39&proc_id=1&estacion_id={id}` y sus observaciones: el registro largo
+de cada escala (Rosario desde 1884). Se usa para comparar con otros años; solo en las estaciones
+verificadas, con la escala igual a la de la medición actual en Rosario.
