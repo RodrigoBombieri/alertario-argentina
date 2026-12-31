@@ -17,3 +17,9 @@ La evidencia es histórica y debe revisarse al activar: [F1 y datasets](docs/res
 La revisión hidrológica confirma unidad, datum, cadencia, retraso, umbrales y representatividad. Los 14 días simulados no sirven como evidencia de continuidad real.
 
 [Procedimientos de activación](API-INTEGRATIONS.md) · [Pendientes](ROADMAP.md)
+
+## Pronóstico oficial del INA
+
+`/a5/sim/calibrados/289/corridas/last?includeProno=true` (`tabprono_central`), ocho puertos del Paraná
+en la misma escala que la medición. El 312 (Paraguay) no se muestra: sus valores no coinciden con los
+gráficos que publica el INA. El rango (`inferior`/`superior`) no declara probabilidad.

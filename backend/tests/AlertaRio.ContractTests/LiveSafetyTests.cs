@@ -70,6 +70,30 @@ public sealed class LiveSafetyTests
             item.GetProperty("peakAt").GetDateTimeOffset());
     }
 
+    [Fact]
+    public async Task The_official_forecast_is_served_as_published_and_only_where_it_exists()
+    {
+        await using var api = await Api.Start(
+            new FakeIna([new Gauge(29), new Gauge(30), new Gauge(80)]), new Clock());
+
+        using var overview = await api.Json("/v1/overview");
+        using var forecast = await api.Json("/v1/stations/ina-29/forecast");
+        using var missing = await api.Json("/v1/stations/ina-30/forecast");
+
+        Assert.True(Station(overview, "ina-29").GetProperty("hasForecast").GetBoolean());
+        Assert.False(Station(overview, "ina-80").GetProperty("hasForecast").GetBoolean());
+        Assert.Equal(DateTimeOffset.Parse("2026-12-29T03:00:00Z"),
+            forecast.RootElement.GetProperty("issuedAt").GetDateTimeOffset());
+        // The point at the time of issue is the measurement, not a forecast.
+        var point = Assert.Single(forecast.RootElement.GetProperty("points").EnumerateArray());
+        Assert.Equal(6.3m, point.GetProperty("value").GetDecimal());
+        Assert.Equal(5.8m, point.GetProperty("low").GetDecimal());
+        Assert.Equal(6.6m, point.GetProperty("high").GetDecimal());
+        // Santa Fe has forecasts, but this run did not include it.
+        Assert.Equal(JsonValueKind.Null, missing.RootElement.GetProperty("issuedAt").ValueKind);
+        await Assert.ThrowsAsync<HttpRequestException>(() => api.Json("/v1/stations/ina-80/forecast"));
+    }
+
     private static async Task<JsonDocument> Overview(params Gauge[] gauges)
     {
         await using var api = await Api.Start(new FakeIna(gauges), new Clock());
@@ -98,6 +122,7 @@ public sealed class LiveSafetyTests
         {
             if (Down) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/corridas/last")) return Task.FromResult(Ok(Run));
             // No automatic sensors in these cases.
             var json = request.RequestUri.Query.Contains("estacion_id=") ? "[]"
                 : path.EndsWith("/estaciones") ? List(gauges.Select(gauge => FormattableString.Invariant(
@@ -105,11 +130,22 @@ public sealed class LiveSafetyTests
                 : path.EndsWith("/series") ? List(gauges.Select(gauge =>
                     $$$"""{"id":{{{gauge.Id}}},"estacion":{"id":{{{gauge.Id}}}}}"""))
                 : List(gauges.SelectMany(Readings));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            });
+            return Task.FromResult(Ok(json));
         }
+
+        private static HttpResponseMessage Ok(string json) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+        // Series 3408 belongs to the Paraná port (station 29).
+        private const string Run = """
+            {"forecast_date":"2026-12-29T03:00:00Z","series":[{"series_id":3408,"pronosticos":[
+            {"timestart":"2026-12-29T03:00:00Z","valor":5.71,"qualifier":"medio"},
+            {"timestart":"2027-01-05T03:00:00Z","valor":6.3,"qualifier":"medio"},
+            {"timestart":"2027-01-05T03:00:00Z","valor":5.8,"qualifier":"inferior"},
+            {"timestart":"2027-01-05T03:00:00Z","valor":6.6,"qualifier":"superior"}]}]}
+            """;
 
         private static string List(IEnumerable<string> items) => "[" + string.Join(',', items) + "]";
 
@@ -140,6 +176,8 @@ public sealed class LiveSafetyTests
                     services.AddSingleton(clock);
                     services.RemoveAll<InaLiveSource>();
                     services.AddSingleton(new InaLiveSource(new HttpClient(ina), clock));
+                    services.RemoveAll<InaContextSource>();
+                    services.AddSingleton(new InaContextSource(new HttpClient(ina), clock));
                 });
             app.Urls.Add("http://127.0.0.1:0");
             await app.StartAsync();

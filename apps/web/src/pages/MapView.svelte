@@ -3,8 +3,8 @@
   import 'leaflet/dist/leaflet.css';
   import { onMount } from 'svelte';
   import Badge from '../components/Badge.svelte';
-  import type { State } from '../lib/api';
-  import { arrow, group, groupLabel, meters, moment, severity, stateLabel, stateLine, trend, type Group } from '../lib/format';
+  import type { State, Station } from '../lib/api';
+  import { arrow, day, group, groupLabel, matches, meters, moment, severity, stateLabel, stateLine, trend, type Group } from '../lib/format';
   import { heading } from '../lib/focus';
   import { stationHref } from '../lib/links';
   import { labelled } from '../lib/map';
@@ -24,8 +24,10 @@
   let zoom = $state(6);
   let hidden = $state<Group[]>([]);
   let selectedId = $state<string | null>(null);
+  let query = $state('');
 
   const stations = $derived((app.overview?.stations ?? []).filter((s) => !hidden.includes(group(s.state))));
+  const found = $derived(query.trim() ? (app.overview?.stations ?? []).filter((s) => matches(s, query)).slice(0, 6) : []);
   const selected = $derived(app.overview?.stations.find((s) => s.stationId === selectedId));
 
   onMount(() => {
@@ -75,12 +77,14 @@
     const room = labelled(sorted.map((station) => view.project([station.latitude, station.longitude], zoom)));
     for (const [i, station] of sorted.entries()) {
       const label = room[i] || zoom >= detailZoom;
+      const old = station.state === 'outdated';
       const symbol = stateLabel[station.state].icon;
       const name = `${station.name}, río ${station.river}: ${meters(station.value)}, ${trend(station).text}, ${stateLabel[station.state].text}`;
       const marker = L.marker([station.latitude, station.longitude], {
         icon: label
-          ? icon('map-pin', colors[station.state], `${symbol} ${meters(station.value)} ${arrow[trend(station).direction]}`, [96, 44])
-          : icon('map-dot', colors[station.state], symbol, [28, 28]),
+          ? icon(old ? 'map-pin map-old' : 'map-pin', colors[station.state],
+              `${symbol} ${meters(station.value)} ${old ? `· ${day(station.observedAt)}` : arrow[trend(station).direction]}`, [old ? 130 : 96, 44])
+          : icon(old ? 'map-dot map-old' : 'map-dot', colors[station.state], symbol, [28, 28]),
         title: name,
         zIndexOffset: (sorted.length - i) * 1000,
       });
@@ -88,12 +92,31 @@
     }
   });
 
+  function goTo(station: Station) {
+    hidden = hidden.filter((g) => g !== group(station.state));
+    selectedId = station.stationId;
+    query = '';
+    map?.setView([station.latitude, station.longitude], detailZoom);
+  }
+
   const toggle = (wanted: Group) =>
     (hidden = hidden.includes(wanted) ? hidden.filter((g) => g !== wanted) : [...hidden, wanted]);
 </script>
 
 <div class="stack">
   <h1 {@attach heading}>Mapa de estaciones</h1>
+  <form class="search" role="search" onsubmit={(event) => { event.preventDefault(); if (found[0]) goTo(found[0]); }}>
+    <input class="field" type="search" aria-label="Buscar en el mapa" placeholder="Buscar ciudad o río" autocomplete="off" bind:value={query} />
+    {#if query.trim()}
+      <ul class="panel results">
+        {#each found as station (station.stationId)}
+          <li><button type="button" onclick={() => goTo(station)}>{station.name} <span class="muted">· {station.river}</span></button></li>
+        {:else}
+          <li class="muted">No encontramos esa estación.</li>
+        {/each}
+      </ul>
+    {/if}
+  </form>
   <div class="filters" role="group" aria-label="Estados que se muestran">
     {#each groups as name}
       <button class="btn" aria-pressed={!hidden.includes(name)} onclick={() => toggle(name)}>
@@ -126,6 +149,7 @@
         <li><span style:color={colors[state as State]} class="key" aria-hidden="true">{label.icon}</span> {label.text}</li>
       {/each}
       <li>↑ sube · ↓ baja · = estable (en 24 h)</li>
+      <li>Borde punteado: sin datos recientes, con la fecha de la última medición.</li>
       <li>Un punto es una estación sin lugar para la altura: tocalo o acercá el mapa.</li>
     </ul>
   </details>
@@ -133,17 +157,23 @@
 
 <style>
   h1 { font-size: 1.4rem; }
+  .search { position: relative; max-width: 560px; }
+  .search input { width: 100%; }
+  .results { position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 4px); padding: 6px; }
+  .results li button { width: 100%; min-height: 44px; text-align: left; border: 0; background: none; color: inherit; }
+  .results li.muted { padding: 10px; }
   .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
   .filters button { flex-direction: column; gap: 0; padding: 4px 2px; border-radius: 14px; font-size: 0.875rem; line-height: 1.2; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .key { display: inline-block; width: 1.2em; }
   .map { position: relative; padding: 6px; }
-  .map > div { height: max(360px, calc(100dvh - 215px - var(--navbar))); border-radius: 15px; color: #0f2f3a; isolation: isolate; }
+  .map > div { height: max(360px, calc(100dvh - 275px - var(--navbar))); border-radius: 15px; color: #0f2f3a; isolation: isolate; }
   .card { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 440px; margin-inline: auto; display: grid; gap: 4px; z-index: 1; }
   .close { position: absolute; top: 8px; right: 8px; padding: 0; width: 44px; }
   .card h2 { padding-right: 48px; }
   .value { font-size: 1.8rem; margin-right: 8px; }
   :global(.pin-box) { background: none; border: 0; display: grid; place-items: center; }
   :global(.map-pin) { background: var(--pin); color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 3px 8px; font: 700 0.875rem/1.3 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+  :global(.map-old) { border-style: dashed; }
   :global(.map-dot) { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pin); color: #fff; border: 2px solid #fff; font: 700 0.625rem/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 </style>

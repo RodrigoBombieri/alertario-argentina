@@ -720,6 +720,46 @@
         }
       }
     },
+    "/v1/stations/{id}/forecast": {
+      "get": {
+        "tags": [
+          "AlertaRio.Api"
+        ],
+        "operationId": "GetOfficialForecast",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/places": {
       "get": {
         "tags": [
@@ -896,6 +936,73 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ForecastDto": {
+        "required": [
+          "issuedAt",
+          "points",
+          "sourceUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastPoint"
+            }
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "ForecastPoint": {
+        "required": [
+          "at",
+          "value",
+          "low",
+          "high"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "low": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "high": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -1269,7 +1376,8 @@
           "secondary",
           "rate",
           "reach",
-          "path"
+          "path",
+          "hasForecast"
         ],
         "type": "object",
         "properties": {
@@ -1388,6 +1496,9 @@
           },
           "path": {
             "type": "string"
+          },
+          "hasForecast": {
+            "type": "boolean"
           }
         }
       },

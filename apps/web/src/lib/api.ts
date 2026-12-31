@@ -22,6 +22,8 @@ export interface Station {
   source: string;
   secondary: { name: string; url: string; readings: { date: string; value: number }[] } | null;
   rate: Rate | null;
+  /** INA publishes an official forecast for this port. */
+  hasForecast?: boolean;
 }
 
 export interface Rate {
@@ -89,6 +91,20 @@ export const getPlaces = (query: string) =>
 export const getOverview = () => get<Overview>('/v1/overview');
 export const getRecords = (id: string) => get<Records>(`/v1/stations/${encodeURIComponent(id)}/records`);
 export const getRain = (id: string) => get<Rain[]>(`/v1/stations/${encodeURIComponent(id)}/rain`);
+export interface ForecastPoint {
+  at: string;
+  value: number;
+  low: number | null;
+  high: number | null;
+}
+
+export interface Forecast {
+  issuedAt: string | null;
+  points: ForecastPoint[];
+  sourceUrl: string;
+}
+
+export const getForecast = (id: string) => get<Forecast>(`/v1/stations/${encodeURIComponent(id)}/forecast`);
 export const getRanking = () => get<Ranking>('/v1/rankings/rises?limit=10');
 
 export interface History {

@@ -102,6 +102,18 @@ export function segments(points: Reading[], cadenceSeconds: number | null): Read
   return parts;
 }
 
+/** Whether a station answers a search by name, river or province. */
+export const matches = (s: Pick<Station, 'name' | 'river' | 'reach' | 'province'>, query: string) =>
+  plain(`${s.name} ${s.river} ${s.reach ?? ''} ${s.province}`).includes(plain(query.trim()));
+
+// INA issues the Paraná forecast on Tuesdays and Fridays.
+const FORECAST_VALID_DAYS = 4;
+
+/** A forecast that should have been replaced, or whose dates have all passed. */
+export function forecastExpired(issuedAt: string, points: { at: string }[], now: number): boolean {
+  return now - Date.parse(issuedAt) > FORECAST_VALID_DAYS * 86_400_000 || points.every((p) => Date.parse(p.at) <= now);
+}
+
 /** Axis labels: metres with a decimal comma. */
 export const axis = (value: number) => number.format(value);
 

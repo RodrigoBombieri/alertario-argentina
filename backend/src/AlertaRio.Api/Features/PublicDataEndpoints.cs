@@ -270,6 +270,19 @@ internal static class PublicDataEndpoints
         .Produces<IReadOnlyList<RainNearbyDto>>()
         .ProducesProblem(503);
 
+        api.MapGet("/stations/{id}/forecast", async (string id, HttpContext context,
+            CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaContextSource>();
+            if (source is null) return Unconfigured(context);
+            return OfficialForecast.Covers(id)
+                ? Results.Ok(OfficialForecast.Build(id, await source.GetForecastAsync(cancellationToken)))
+                : Results.NotFound();
+        })
+        .WithName("GetOfficialForecast")
+        .Produces<ForecastDto>()
+        .ProducesProblem(503);
+
         api.MapGet("/places", async (string? query, HttpContext context, TimeProvider clock,
             CancellationToken cancellationToken) =>
         {

@@ -11,7 +11,12 @@ public sealed record RainGauge(
     string Name, double Latitude, double Longitude,
     decimal LastDay, DateTimeOffset LastDayAt, decimal Week);
 
-// Slower data asked for one screen at a time: past floods of a station and recent rain.
+public sealed record ForecastPoint(DateTimeOffset At, decimal Value, decimal? Low, decimal? High);
+public sealed record ForecastRun(
+    DateTimeOffset IssuedAt, IReadOnlyDictionary<int, IReadOnlyList<ForecastPoint>> Series);
+
+// Slower data asked for one screen at a time: past floods of a station, recent rain
+// and the official forecast.
 public sealed class InaContextSource(HttpClient client, TimeProvider clock) : IDisposable
 {
     private const string Base = "https://alerta.ina.gob.ar/a5/obs/puntual/";
@@ -19,6 +24,68 @@ public sealed class InaContextSource(HttpClient client, TimeProvider clock) : ID
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly ConcurrentDictionary<int, (DateTimeOffset Until, StationRecords? Value)> records = new();
     private (DateTimeOffset Until, IReadOnlyList<RainGauge> Value)? rain;
+    private (DateTimeOffset Until, ForecastRun Value)? forecast;
+
+    // Run "tabprono_central" (INA calibrated model 289): the Paraná from Corrientes to Rosario.
+    private const string Forecast =
+        "https://alerta.ina.gob.ar/a5/sim/calibrados/289/corridas/last?includeProno=true";
+
+    public async Task<ForecastRun> GetForecastAsync(CancellationToken cancellationToken)
+    {
+        if (forecast is { } cached && clock.GetUtcNow() < cached.Until) return cached.Value;
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = clock.GetUtcNow();
+            if (forecast is { } current && now < current.Until) return current.Value;
+            var json = await ProviderJsonTransport.GetAsync(client, new Uri(Forecast),
+                cancellationToken, MaxBytes);
+            try
+            {
+                var value = ParseForecast(json);
+                forecast = (now.AddHours(3), value);
+                return value;
+            }
+            catch (Exception exception) when (exception is JsonException or
+                KeyNotFoundException or InvalidOperationException or FormatException)
+            {
+                throw new ProviderFetchException(ProviderFetchFailure.SchemaMismatch,
+                    "INA forecast schema changed.", innerException: exception);
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    // Each date has a middle value ("medio") and, after the date of issue, the range INA
+    // publishes with it. Nothing is filled in between the dates.
+    internal static ForecastRun ParseForecast(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var issued = document.RootElement.GetProperty("forecast_date").GetDateTimeOffset();
+        var result = new Dictionary<int, IReadOnlyList<ForecastPoint>>();
+        foreach (var series in document.RootElement.GetProperty("series").EnumerateArray())
+        {
+            var values = new Dictionary<(DateTimeOffset At, string Band), decimal>();
+            foreach (var row in series.GetProperty("pronosticos").EnumerateArray())
+            {
+                if (!row.GetProperty("valor").TryGetDecimalOrNull(out var value) ||
+                    value is < -20 or > 100) continue;
+                values[(row.GetProperty("timestart").GetDateTimeOffset(),
+                    row.GetProperty("qualifier").GetString() ?? "")] = Math.Round(value, 2);
+            }
+            result[series.GetProperty("series_id").GetInt32()] = values
+                .Where(item => item.Key.Band == "medio" && item.Key.At > issued)
+                .OrderBy(item => item.Key.At)
+                .Select(item => new ForecastPoint(item.Key.At, item.Value,
+                    values.TryGetValue((item.Key.At, "inferior"), out var low) ? low : null,
+                    values.TryGetValue((item.Key.At, "superior"), out var high) ? high : null))
+                .ToArray();
+        }
+        return new ForecastRun(issued, result);
+    }
 
     public async Task<StationRecords?> GetRecordsAsync(int seriesId, CancellationToken cancellationToken)
     {

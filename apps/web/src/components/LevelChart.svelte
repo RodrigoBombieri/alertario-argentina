@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { Reading } from '../lib/api';
+  import type { ForecastPoint, Reading } from '../lib/api';
   import { axis, day, meters, moment, segments } from '../lib/format';
   import { ticks } from '../lib/map';
 
-  let { points, cadence, alert, evacuation }: {
-    points: Reading[]; cadence: number | null; alert: number | null; evacuation: number | null;
+  let { points, cadence, alert, evacuation, forecast = [] }: {
+    points: Reading[]; cadence: number | null; alert: number | null; evacuation: number | null; forecast?: ForecastPoint[];
   } = $props();
 
   let width = $state(600);
@@ -15,9 +15,12 @@
   const top = 12;
 
   const times = $derived(points.map((p) => Date.parse(p.observedAt)));
+  // Official forecast dates after the last reading shown.
+  const ahead = $derived(forecast.filter((p) => Date.parse(p.at) > times[times.length - 1]));
+  const end = $derived(ahead.length ? Date.parse(ahead[ahead.length - 1].at) : times[times.length - 1]);
   const domain = $derived.by(() => {
-    let low = Math.min(...points.map((p) => p.value));
-    let high = Math.max(...points.map((p) => p.value));
+    let low = Math.min(...points.map((p) => p.value), ...ahead.map((p) => p.low ?? p.value));
+    let high = Math.max(...points.map((p) => p.value), ...ahead.map((p) => p.high ?? p.value));
     // The published levels are always in view, however far the river is from them.
     for (const level of [alert, evacuation])
       if (level !== null) {
@@ -28,7 +31,7 @@
     return [low - pad, high + pad];
   });
   const x = (time: number) =>
-    left + ((time - times[0]) / Math.max(times[times.length - 1] - times[0], 1)) * (width - left - 8);
+    left + ((time - times[0]) / Math.max(end - times[0], 1)) * (width - left - 8);
   const y = (value: number) =>
     top + (1 - (value - domain[0]) / (domain[1] - domain[0])) * (height - top - bottom);
   // One path per run of readings, so missing data is not drawn as a measurement.
@@ -37,6 +40,11 @@
       const xy = part.map((p) => [x(Date.parse(p.observedAt)), y(p.value)]);
       return { xy, line: xy.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join('') };
     }),
+  );
+  // The band INA publishes around its forecast, only between its own dates.
+  const ranged = $derived(ahead.filter((p) => p.low !== null && p.high !== null));
+  const band = $derived(
+    [...ranged.map((p) => `${x(Date.parse(p.at))},${y(p.high!)}`), ...[...ranged].reverse().map((p) => `${x(Date.parse(p.at))},${y(p.low!)}`)].join(' '),
   );
   const steps = $derived(ticks(domain[0], domain[1]));
   const references = $derived(
@@ -69,11 +77,16 @@
         <circle cx={xy[0][0]} cy={xy[0][1]} r="2.5" fill="var(--accent)" />
       {/if}
     {/each}
+    {#if ahead.length}
+      <polygon points={band} fill="var(--ink)" fill-opacity="0.12" />
+      <path d={ahead.map((p, i) => `${i ? 'L' : 'M'}${x(Date.parse(p.at))},${y(p.value)}`).join('')} fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" />
+      {#each ahead as p}<circle cx={x(Date.parse(p.at))} cy={y(p.value)} r="3.5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2" />{/each}
+    {/if}
     {#each references as reference}
       <line x1={left} x2={width - 8} y1={y(reference.level!)} y2={y(reference.level!)} stroke={reference.color} stroke-dasharray="6 4" stroke-width="1.5" />
     {/each}
     <text x={left} y={height - 6}>{day(times[0])}</text>
-    <text x={width - 8} y={height - 6} text-anchor="end">{day(times[times.length - 1])}</text>
+    <text x={width - 8} y={height - 6} text-anchor="end">{day(end)}</text>
     {#if hover !== null && points[hover]}
       <line x1={x(times[hover])} x2={x(times[hover])} y1={top} y2={height - bottom} stroke="var(--muted)" />
       <circle cx={x(times[hover])} cy={y(points[hover].value)} r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" />
@@ -84,11 +97,12 @@
       <strong>{meters(points[hover].value)}</strong> {moment(points[hover].observedAt)}
     </div>
   {/if}
-  {#if references.length}
+  {#if references.length || ahead.length}
     <ul>
       {#each references as reference}
         <li><span style:border-color={reference.color}></span>{reference.label} {meters(reference.level!)}</li>
       {/each}
+      {#if ahead.length}<li><span class="dotted"></span>Pronóstico oficial del INA y su rango</li>{/if}
     </ul>
   {/if}
 </div>
@@ -98,6 +112,7 @@
   svg { display: block; touch-action: pan-y; }
   ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 6px 0 0; padding: 0; font-size: 0.875rem; color: var(--muted); }
   li span { display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 2px dashed; }
+  li .dotted { border-top: 2px dotted var(--ink); }
   text { font-size: 14px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
   .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 0.875rem; white-space: nowrap; pointer-events: none; }
 </style>

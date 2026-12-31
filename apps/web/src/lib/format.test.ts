@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { axis, recordHeadline, segments, staleNotice, stateLine, summary, trend } from './format';
+import { axis, recordHeadline, segments, staleNotice, stateLine, summary, trend, forecastExpired, matches } from './format';
+
+describe('matches', () => {
+  it('searches name, river and province without accents', () => {
+    const station = { name: 'Concepción del Uruguay', river: 'Uruguay', reach: null, province: 'Entre Ríos' };
+    expect(matches(station, 'concepcion')).toBe(true);
+    expect(matches(station, ' entre rios ')).toBe(true);
+    expect(matches(station, 'paraná')).toBe(false);
+  });
+});
+
+describe('forecastExpired', () => {
+  const points = [{ at: '2027-01-05T03:00:00Z' }];
+  const now = Date.parse('2026-12-31T12:00:00Z');
+
+  it('expires four days after it was issued, or when every date has passed', () => {
+    expect(forecastExpired('2026-12-29T03:00:00Z', points, now)).toBe(false);
+    expect(forecastExpired('2026-12-26T03:00:00Z', points, now)).toBe(true);
+    expect(forecastExpired('2026-12-29T03:00:00Z', [{ at: '2026-12-30T03:00:00Z' }], now)).toBe(true);
+  });
+});
 
 describe('trend', () => {
   it('never calls stable a river that rose 11 cm in 24 h', () => {

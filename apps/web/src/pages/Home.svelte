@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Changes from '../components/Changes.svelte';
+  import Rivers from '../components/Rivers.svelte';
   import PlaceSuggestions from '../components/PlaceSuggestions.svelte';
   import RowSkeleton from '../components/RowSkeleton.svelte';
   import StationRow from '../components/StationRow.svelte';
   import Waves from '../components/Waves.svelte';
-  import { day, group, groupLabel, meters, moment, plain, severity, signed, trend, type Group } from '../lib/format';
+  import { day, group, groupLabel, matches, meters, moment, severity, signed, trend, type Group } from '../lib/format';
   import { heading } from '../lib/focus';
   import { stationHref } from '../lib/links';
   import { app, refresh } from '../lib/store.svelte';
@@ -29,7 +31,7 @@
         (s) =>
           (!filters.river || s.river === filters.river) &&
           (!filters.group || group(s.state) === filters.group) &&
-          plain(`${s.name} ${s.river} ${s.reach ?? ''} ${s.province}`).includes(plain(filters.query.trim())),
+          matches(s, filters.query),
       )
       .sort((a, b) => {
         if (filters.order === 'change') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
@@ -50,6 +52,12 @@
     filters.group = filters.group === wanted ? '' : wanted;
     shown = 12;
     if (filters.group) toList();
+  }
+
+  function pickRiver(name: string) {
+    Object.assign(filters, { query: '', group: '', river: name });
+    shown = 12;
+    toList();
   }
 
   function clear() {
@@ -80,6 +88,9 @@
         </button>
       {/each}
     </div>
+    {#if app.overview}
+      <p class="now">Ahora hay <strong>{count('evacuation')}</strong> estaciones sobre evacuación y <strong>{count('alert')}</strong> sobre alerta.</p>
+    {/if}
     <div class="other">
       <button class="link" aria-pressed={filters.group === 'other'} onclick={() => select('other')}>
         ○ Otras: {app.overview ? count('other') : '—'} <span class="muted">(aguas bajas, sin nivel o sin datos)</span>
@@ -96,6 +107,11 @@
             {#each favorites as station (station.stationId)}<li><StationRow {station} /></li>{/each}
           </ul>
         </section>
+      {/if}
+
+      {#if app.overview && !filtering}
+        <Changes {stations} />
+        <Rivers {stations} pick={pickRiver} />
       {/if}
 
       <section class="panel" id="estaciones">
@@ -195,6 +211,7 @@
   .tile strong { font-size: 1.75rem; line-height: 1.15; color: var(--state); }
   .icon { color: var(--state); }
   .tile[aria-pressed='true'] { background: color-mix(in srgb, var(--state) 12%, var(--surface)); border-color: var(--state); }
+  .now { text-align: center; margin-top: 8px; }
   .other { display: flex; justify-content: center; }
   .link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; min-height: 44px; }
   .link[aria-pressed='true'] { font-weight: 800; }

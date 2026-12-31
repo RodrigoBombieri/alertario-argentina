@@ -1,5 +1,6 @@
 <script lang="ts">
   import Badge from '../components/Badge.svelte';
+  import ForecastPanel from '../components/Forecast.svelte';
   import Emergency from '../components/Emergency.svelte';
   import Gauge from '../components/Gauge.svelte';
   import LevelChart from '../components/LevelChart.svelte';
@@ -8,7 +9,7 @@
   import RiverProfile from '../components/RiverProfile.svelte';
   import Share from '../components/Share.svelte';
   import Waves from '../components/Waves.svelte';
-  import { getHistory, type History } from '../lib/api';
+  import { getForecast, getHistory, type Forecast, type History } from '../lib/api';
   import { meters, moment, stateLine, summary, trend } from '../lib/format';
   import { heading } from '../lib/focus';
   import { homeHref } from '../lib/links';
@@ -25,6 +26,23 @@
   const station = $derived(app.overview?.stations.find((s) => (path ? s.path === path : s.stationId === id)));
   const series = $derived(station?.seriesId);
   const favorite = $derived(station ? app.favorites.includes(station.stationId) : false);
+
+  let forecast = $state<Forecast | null>(null);
+  let forecastFailed = $state(false);
+  const forecastId = $derived(station?.hasForecast ? station.stationId : null);
+
+  $effect(() => {
+    const wanted = forecastId;
+    forecast = null;
+    forecastFailed = false;
+    if (!wanted) return;
+    let current = true;
+    getForecast(wanted).then(
+      (result) => current && (forecast = result),
+      () => current && (forecastFailed = true),
+    );
+    return () => (current = false);
+  });
 
   $effect(() => {
     void attempt;
@@ -62,6 +80,8 @@
 
     {#if station.state === 'alert' || station.state === 'evacuation'}<Emergency />{/if}
 
+    {#if station.hasForecast}<ForecastPanel {forecast} failed={forecastFailed} />{/if}
+
     <div class="columns">
       <Gauge {station} />
 
@@ -82,7 +102,8 @@
           {:else if points.length === 0}
             <p class="muted">No hay lecturas en este período. Probá con uno más largo.</p>
           {:else}
-            <LevelChart {points} cadence={history!.cadenceSeconds} alert={station.alertLevel} evacuation={station.evacuationLevel} />
+            <LevelChart {points} cadence={history!.cadenceSeconds} alert={station.alertLevel} evacuation={station.evacuationLevel}
+              forecast={days > 2 ? forecast?.points : undefined} />
           {/if}
         </div>
         {#if points?.length}

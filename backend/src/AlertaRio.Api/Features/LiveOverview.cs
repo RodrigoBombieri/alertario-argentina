@@ -8,7 +8,7 @@ public sealed record OverviewStationDto(
     decimal? Change24h, decimal? AlertLevel, decimal? EvacuationLevel, string State,
     IReadOnlyList<decimal> Trend, string Source, SecondarySource? Secondary, RiseRateDto? Rate,
     // Stretch of the river when INA splits it, and the public address of the station.
-    string? Reach, string Path);
+    string? Reach, string Path, bool HasForecast);
 
 // How fast the level moved, and over how many hours that was measured.
 public sealed record RiseRateDto(decimal CmPerHour, int Hours);
@@ -45,7 +45,8 @@ internal static class LiveOverview
                 station.AlertLevel, station.EvacuationLevel, state,
                 daily.Select(point => point.Value).ToArray(), station.Source,
                 station.Secondary, outdated ? null : Rate(station.Readings),
-                reach, StationPaths.For(station.Id, station.Name, station.River));
+                reach, StationPaths.For(station.Id, station.Name, station.River),
+                OfficialForecast.Covers(station.Id));
         }).ToArray());
 
     // Prefers a reading about six hours old; scales read once a day fall back to 24 hours.
