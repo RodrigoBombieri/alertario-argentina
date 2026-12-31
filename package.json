@@ -1,0 +1,7 @@
+{
+  "name": "alertario",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix apps/web install --no-audit --no-fund && npm --prefix apps/web run build && dotnet run --project backend/src/AlertaRio.Api --no-launch-profile -- --urls http://127.0.0.1:51737 --LiveData:Enabled=true --ColdStart:Enabled=false --SyntheticData:Enabled=false --PublishedData:Enabled=false --Web:Root=../../../apps/web/dist --Web:OpenBrowser=true"
+  }
+}

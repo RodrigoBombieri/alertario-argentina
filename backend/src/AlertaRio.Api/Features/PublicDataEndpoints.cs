@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using AlertaRio.Application.Ports;
 using AlertaRio.Application.PublicData;
+using AlertaRio.Infrastructure.Live;
 
 namespace AlertaRio.Api.Features;
 
@@ -202,6 +203,67 @@ internal static class PublicDataEndpoints
         .Produces<NoticeListDto>()
         .ProducesProblem(400)
         .ProducesProblem(404)
+        .ProducesProblem(503);
+
+        api.MapGet("/rankings/rises", async (int? limit, IPublicDataReader reader,
+            HttpContext context, TimeProvider clock, CancellationToken cancellationToken) =>
+        {
+            if (!reader.IsConfigured) return Unconfigured(context);
+            if (limit is < 1 or > 20)
+                return ApiProblems.Create(context, 400, "invalidLimit", "Limit must be between 1 and 20.");
+            var history = context.RequestServices.GetService<IPersistedHistoryReader>();
+            if (history is null) return Unconfigured(context);
+            return Results.Ok(await RiseRanking.BuildAsync(reader, history, clock,
+                limit ?? 5, cancellationToken));
+        })
+        .WithName("GetWeeklyRiseRanking")
+        .Produces<RiseRankingDto>()
+        .ProducesProblem(400)
+        .ProducesProblem(503);
+
+        api.MapGet("/overview", async (HttpContext context, TimeProvider clock,
+            CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaLiveSource>();
+            return source is null
+                ? Unconfigured(context)
+                : Results.Ok(LiveOverview.Build(
+                    await source.GetAsync(cancellationToken), clock.GetUtcNow()));
+        })
+        .WithName("GetLiveOverview")
+        .Produces<OverviewDto>()
+        .ProducesProblem(503);
+
+        api.MapGet("/stations/{id}/records", async (string id, HttpContext context,
+            CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaLiveSource>();
+            var history = context.RequestServices.GetService<InaContextSource>();
+            if (source is null || history is null) return Unconfigured(context);
+            var station = (await source.GetAsync(cancellationToken)).Stations
+                .FirstOrDefault(item => item.Id == id);
+            if (station is null) return Results.NotFound();
+            var records = await history.GetRecordsAsync(station.ExternalSeriesId, cancellationToken);
+            return records is null ? Results.NotFound() : Results.Ok(records);
+        })
+        .WithName("GetStationRecords")
+        .Produces<StationRecords>()
+        .ProducesProblem(503);
+
+        api.MapGet("/stations/{id}/rain", async (string id, HttpContext context,
+            CancellationToken cancellationToken) =>
+        {
+            var source = context.RequestServices.GetService<InaLiveSource>();
+            var rainSource = context.RequestServices.GetService<InaContextSource>();
+            if (source is null || rainSource is null) return Unconfigured(context);
+            var station = (await source.GetAsync(cancellationToken)).Stations
+                .FirstOrDefault(item => item.Id == id);
+            return station is null ? Results.NotFound()
+                : Results.Ok(StationContext.RainUpstream(
+                    station, await rainSource.GetRainAsync(cancellationToken)));
+        })
+        .WithName("GetRainUpstream")
+        .Produces<IReadOnlyList<RainNearbyDto>>()
         .ProducesProblem(503);
 
         api.MapGet("/sources", async (IPublicDataReader reader, HttpContext context,

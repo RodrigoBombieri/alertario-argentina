@@ -2,7 +2,7 @@
 
 **DigitalOcean: opción provisional, sin contratación.** Decisión técnica: 4/10/2026.
 
-El titular confirmó Android primero y US$100/mes como tope de referencia. La propuesta combina una VM para API/worker, PostgreSQL con PostGIS y almacenamiento separado para backups. Render queda como alternativa.
+El titular confirmó US$100/mes como tope de referencia. La propuesta combina una VM para API/worker, PostgreSQL con PostGIS y almacenamiento separado para backups. Render queda como alternativa.
 
 Antes de elegir: cotizar costo total, confirmar extensión/región, medir latencia desde Argentina, revisar privacidad y ensayar restore. Los precios del análisis original son antecedentes, no presupuesto vigente.
 

@@ -1,4 +1,4 @@
-# Cálculos y seguimiento
+# Cálculos
 
 Implementación de referencia: [TrendEngine](../../backend/src/AlertaRio.Core/Trends/TrendEngine.cs). No usa IA, interpolación ni predicción.
 
@@ -15,11 +15,5 @@ Implementación de referencia: [TrendEngine](../../backend/src/AlertaRio.Core/Tr
 ## Estado
 
 Calidad, frescura, condición calculada y cobertura oficial son ejes distintos. Los umbrales requieren fuente, vigencia y referencia compatibles. Una superación no crea una orden de evacuación.
-
-## Avisos Android
-
-La API calcula la condición; Android decide el aviso local. Primera consulta sin aviso, nueva observación para abrir episodio, doble lectura antes de mostrar y caducidad. Datos sintéticos, viejos o no aptos no disparan avisos.
-
-La especificación de entrega y sus límites está en [avisos Android](../runbooks/F8-ANDROID-NOTICES.md). El motor/outbox del servidor permanece inactivo.
 
 [Pruebas de contrato](../../backend/tests/AlertaRio.ContractTests) · [Dominio](../../DOMAIN.md)

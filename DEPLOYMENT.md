@@ -25,4 +25,3 @@ El Compose local usa credenciales de desarrollo y expone PostgreSQL solo en `127
 
 Comprobar HTTPS, `/health/live`, `/health/ready`, `/v1/status`, búsqueda, ficha e histórico. Con datos persistidos, comprobar también `/health/storage`, `/health/worker` y `/health/data`. Ensayar restore aislado y actualización/retorno a una imagen compatible.
 
-[Entrega y aceptación beta](docs/runbooks/F12-RELEASE.md) · [Publicación Android](docs/PLAY-STORE.md)

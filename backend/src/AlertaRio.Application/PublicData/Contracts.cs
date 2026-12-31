@@ -36,6 +36,14 @@ public sealed record SeriesHistoryPageDto(
     bool Synthetic, DateTimeOffset From, DateTimeOffset To,
     string? NextCursor, IReadOnlyList<HistoryPointDto> Points);
 
+public sealed record RiseRankingItemDto(
+    string StationId, string StationName, string RiverName, decimal Rise, string Unit,
+    decimal FromValue, DateTimeOffset FromAt, decimal ToValue, DateTimeOffset ToAt);
+
+public sealed record RiseRankingDto(
+    bool Synthetic, DateTimeOffset From, DateTimeOffset To,
+    IReadOnlyList<RiseRankingItemDto> Items);
+
 public sealed record ChangeDto(
     int WindowHours, decimal? Delta, string Unit, DateTimeOffset? ReferenceAt,
     int? ActualDurationSeconds, string Method, string Trend, string Availability,

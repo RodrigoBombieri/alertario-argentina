@@ -12,5 +12,4 @@
 | Bbox | Rectángulo geográfico: oeste, sur, este, norte |
 | Checkpoint | Punto confirmado desde el cual continúa una ingesta |
 | Cuarentena | Datos retenidos por problemas de calidad/contrato |
-| AAB | Android App Bundle para distribuir mediante Google Play |
 | Cierre técnico | Implementación verificada del alcance; no implica operación pública |

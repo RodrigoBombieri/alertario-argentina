@@ -4,44 +4,44 @@
 
 **El estado de los ríos, con contexto y datos trazables.**
 
-App Android para buscar localidades, consultar estaciones, comparar niveles y guardar favoritos. Cada lectura conserva su fuente y hora; los datos faltantes y las copias sin conexión se identifican.
+Web para ver la altura de los ríos argentinos, las crecidas más pronunciadas de la semana, un mapa de estaciones y favoritos. Cada lectura conserva su fuente y hora.
 
-**Android 8+ · Flutter · .NET 10 · PostgreSQL/PostGIS**
+**Svelte · TypeScript · .NET 10 · PostgreSQL/PostGIS**
 
-[Ejecutar la demo](#probar-en-android) · [Documentación](docs/README.md) · [Publicar en Google Play](docs/PLAY-STORE.md)
+[Ejecutar](#ejecutar) · [Documentación](docs/README.md)
 
 ## Así se ve
 
-Interfaz renovada: identidad propia, tarjetas de lectura y gráficos con escala. Capturas reales del rediseño, tomadas en Android. **La estación y los 14 días de lecturas son ficticios**, para recorrer la interfaz sin habilitar fuentes reales.
+Capturas reales con datos sin validar del 30/12/2026.
 
 <p align="center">
-  <img src="docs/images/busqueda.png" width="240" alt="Búsqueda de una localidad de ejemplo">
-  <img src="docs/images/estacion.png" width="240" alt="Ficha de estación con nivel, fuente y gráfico reciente">
-  <img src="docs/images/historial.png" width="240" alt="Historial de lecturas de la estación de ejemplo">
+  <img src="docs/images/web-inicio.png" width="520" alt="Inicio con el resumen por estado y las crecidas de la semana">
+  <img src="docs/images/web-estacion.png" width="440" alt="Ficha de una estación con sus niveles y el gráfico">
 </p>
 
 ## Qué incluye
 
-- Búsqueda por localidad y selección de estación.
-- Altura, caudal y variaciones por ventana, cuando hay datos comparables.
-- Gráfico reciente e historial paginado de hasta 30 días.
-- Favoritos y última ficha disponible sin conexión.
-- Exploración por zona; mapa opcional con proveedor configurable.
-- Seguimiento local Android con permiso del usuario. Puede demorarse y no sustituye los canales de emergencia.
+- Resumen de estaciones sobre alerta y evacuación, con filtro de un toque.
+- Ranking de las crecidas de la semana, recalculado cada día.
+- Búsqueda por estación, río o provincia, y orden por urgencia o subida.
+- Ficha con nivel, cuánto falta para alerta o evacuación, velocidad de subida, historial y fuente.
+- El río de arriba hacia abajo, comparación con crecidas anteriores y lluvias aguas arriba.
+- Teléfonos de emergencia en estaciones en alerta, y botón para compartir.
+- Última copia disponible sin señal, con su fecha.
+- Mapa de estaciones y favoritos guardados en el navegador, sin cuenta.
+- Modo claro y oscuro según el sistema.
 
-**Estado:** F1–F12 cerradas para el [alcance técnico Android](docs/implementation/TECHNICAL-CLOSURE.md). La demo funciona localmente; las fuentes reales, la beta pública y la publicación en tienda aún requieren activación. SMN se consulta mediante enlace a su sitio oficial.
+**Estado:** funciona localmente con datos del INA y de la Dirección de Hidráulica de Entre Ríos. No está publicada: antes hay que resolver los [permisos de las fuentes](DATA-SOURCES.md).
 
-## Probar en Android
+## Ejecutar
 
-Seguí la [guía breve para ejecutar y ver la app](docs/EJECUTAR.md): iniciá la API, abrí el emulador y ejecutá Flutter. La demo no necesita PostgreSQL.
-
-Buscá **ejemplo** para recorrer la localidad, la estación y su historial. La interfaz se ve en Android; la API no sirve una página web.
+Desde la raíz, `npm start`. Requisitos y detalles en la [guía](docs/EJECUTAR.md).
 
 ## Dentro del repositorio
 
 | Carpeta | Contenido |
 |---|---|
-| [apps/mobile](apps/mobile) | App Flutter y seguimiento nativo Android |
+| [apps/web](apps/web) | Interfaz web (Svelte) |
 | [backend](backend) | API, worker, dominio y pruebas |
 | [contracts/openapi](contracts/openapi/v1.json) | Contrato HTTP |
 | [infrastructure](infrastructure) | PostgreSQL, migraciones y despliegue |

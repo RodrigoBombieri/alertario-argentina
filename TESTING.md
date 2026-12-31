@@ -1,6 +1,6 @@
 # Pruebas
 
-Las pruebas ordinarias usan datos sintéticos y no consultan organismos. El [registro del 5/10/2026](docs/implementation/VALIDATION-2026-10-05.md) conserva resultados, límites y APK verificado.
+Las pruebas ordinarias usan datos sintéticos o fuentes simuladas y no consultan organismos.
 
 ## Backend
 
@@ -17,27 +17,23 @@ dotnet test backend/tests/AlertaRio.DbIntegrationTests --configuration Release
 
 Los scripts locales requieren PowerShell 7 y el comando `docker-compose`. Usar la base local de pruebas; nunca ejecutar fixtures/smokes sobre producción. La integración necesita PostgreSQL/PostGIS real.
 
-## App
+## Web
 
-Desde `apps/mobile`:
+Desde `apps/web`:
 
 ```powershell
-flutter pub get --enforce-lockfile
-flutter analyze
-flutter test
-flutter test integration_test/main_flow_test.dart -d <ID_DEL_EMULADOR> --dart-define=API_BASE_URL=http://127.0.0.1:51737
+npm ci
+npm run check
+npm run build
 ```
 
-Para el recorrido, iniciar antes la API demo y el túnel ADB de la [guía de ejecución](docs/EJECUTAR.md). La prueba nativa de avisos usa una API ficticia dentro del emulador; requisitos en el [runbook Android](docs/runbooks/F8-ANDROID-NOTICES.md).
-
-Los comandos de política Java y build están en el [workflow Android](.github/workflows/mobile.yml); las migraciones desde cero y smokes, en el [workflow backend](.github/workflows/backend.yml).
+Las migraciones desde cero y smokes están en el [workflow backend](.github/workflows/backend.yml); la compilación de la web, en el [workflow web](.github/workflows/web.yml).
 
 ## Qué debe conservarse
 
 - Reintentos idempotentes, revisiones trazables y revocación efectiva.
-- Calidad, frescura y umbrales independientes; no avisar con datos ficticios/vencidos.
-- Caché identificada; 403/404 purgan copias afectadas.
-- Primera consulta sin replay; episodios sin duplicación y revalidación antes del aviso.
-- Texto ampliado y controles accesibles.
+- Calidad, frescura y umbrales independientes; una estación sin umbrales no se muestra como normal.
+- La caída de una fuente adicional no oculta a las demás.
+- Estados legibles sin depender del color, en claro y oscuro.
 
-La publicación agrega pruebas en Android físico, TalkBack, ahorro de batería, actualización firmada y compatibilidad API 36/16 KB. El emulador y la carga sintética local no acreditan esas condiciones.
+La publicación agrega pruebas con lectores de pantalla y en navegadores de teléfono.

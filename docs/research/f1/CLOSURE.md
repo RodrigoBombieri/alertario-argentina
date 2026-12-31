@@ -16,4 +16,4 @@ La evidencia de consultas, datasets e inventario candidato permanece en [F1](REA
 
 Los 14 días de muestra son ficticios. Los datos reales se reúnen tras habilitar recolección, separados de esa muestra. Abrir la demo no requiere esperar.
 
-[Acta central y responsables](../../implementation/TECHNICAL-CLOSURE.md) · [Consultas preparadas](OUTREACH.md) · [Activación](../../../API-INTEGRATIONS.md)
+[Pendientes](../../../ROADMAP.md) · [Consultas preparadas](OUTREACH.md) · [Activación](../../../API-INTEGRATIONS.md)
